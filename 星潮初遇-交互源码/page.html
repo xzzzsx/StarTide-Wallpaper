@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="color-scheme" content="dark">
+<title>星潮初遇 · 山野来信</title>
+<style>
+*{box-sizing:border-box}html,body,#scene{width:100%;height:100%;padding:0;margin:0;overflow:hidden}
+body{background:#162c63;color:#fbfcff;font:14px/1.55 'Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif;user-select:none;touch-action:none}
+#scene,canvas,#tint,#poster,#back{position:fixed;inset:0;margin:auto;display:block}
+#back,#poster{width:100%;height:100%;object-fit:cover;object-position:89% center}
+#back{display:none;filter:blur(40px);transform:scale(1.12)}
+#tint{pointer-events:none;}
+button,select,input{font:inherit;cursor:pointer;color:inherit;accent-color:#b9eaff}
+button,select{background:#ffffff10;border:1px solid #e4f0ff35;border-radius:9px;padding:5px 10px}
+button:hover,button:focus-visible{background:#ffffff28}
+select option{background:#22385f}
+#knob{opacity:0;transition:opacity .45s;position:fixed;top:17px;right:18px;border-radius:50%;width:38px;height:38px;padding:7px;background:#101d3c82;display:grid;place-items:center}
+#knob.near,#knob:hover,#knob:focus-visible{opacity:1}
+#menu{position:fixed;top:65px;right:18px;width:min(307px,94vw);max-height:80vh;overflow:auto;background:linear-gradient(154deg,#1c3057ee,#131f43f2);border:1px solid #d4eeff36;border-radius:20px;box-shadow:0 18px 65px #08163855;backdrop-filter:blur(24px);padding:20px 21px}
+h1{font-size:19px;font-weight:600;letter-spacing:2px;margin:0 0 14px}
+.row,.btns{display:flex;align-items:center;justify-content:space-between;margin:14px 0;gap:10px}
+.row span{flex:1;white-space:nowrap}
+output{font-size:13px;font-variant-numeric:tabular-nums;min-width:35px;text-align:right;color:#bde7ff}
+input{margin:0;width:118px}
+.btns{margin:16px 0 0;gap:7px}.btns button{flex:1;font-size:13px;padding:7px 4px}
+p{color:#c4d4ed;margin:0;font-size:12px;line-height:1.9}
+[hidden]{display:none!important}
+#msg{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#0c1937ad;border-radius:18px;padding:7px 18px;font-size:13px;pointer-events:none}
+#menu{scrollbar-width:thin;scrollbar-color:#aac6ea50 transparent;max-height:calc(100vh - 84px)}
+#menu .row{margin:11px 0}
+#menu .live{background:#81baf817;border-radius:12px;padding:11px 12px;margin:11px 0;font-size:13px}
+#menu a{color:#bbd9fb}#menu .credit{font-size:11px;margin-top:12px}
+#refresh{padding:2px 7px;font-size:11px;float:right}button:disabled{opacity:.4;cursor:default}
+#weatherText{font-variant-numeric:tabular-nums}
+#talk{position:fixed;pointer-events:none;transform:translate(-50%,-100%);max-width:min(370px,80vw);text-align:center;padding:11px 18px;border-radius:20px;background:#f8fbfff2;color:#253a68;box-shadow:0 7px 32px #16264d40;font-size:15px;font-weight:500}
+#mini{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:11px 0}
+#mini button{padding:6px 0;font-size:12px}
+#menu{width:min(332px,94vw);background:linear-gradient(151deg,#162f55f2,#161e40ec);box-shadow:0 20px 58px #08143347}
+#menu .come{width:100%;margin:15px 0 3px;padding:9px;background:linear-gradient(105deg,#dceeff,#bde6ff);color:#102e52;font-weight:600;border-radius:12px;display:flex;justify-content:center;align-items:center;gap:9px}
+#menu .come:hover{background:#f3fbff}
+.come kbd{font:11px system-ui;color:#25476a;border:1px solid #52739375;border-radius:4px;padding:1px 5px}
+#shoreText{font-size:12px;font-weight:400;color:#bfe7ff;letter-spacing:0;float:right;line-height:29px}
+#menu .row select{min-width:155px}
+#menu h1{margin-bottom:6px}
+#allow[aria-pressed=true]{background:#305883;border-color:#93d9ff}
+summary{cursor:pointer;padding:6px 0;color:#e0efff}
+details{border-top:1px solid #bddcff24;margin-top:10px;padding-top:7px}
+#menu{padding:17px 19px 19px;width:min(362px,95vw);touch-action:pan-y}
+#menu h1{font-size:20px;letter-spacing:2px}
+#menu .come{margin-top:9px}
+#menu .cmd{margin:10px 0 13px;display:flex;gap:7px}
+#menu .cmd button{padding:8px 3px;flex:1;font-size:13px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:7px;color:#e9f7ff;background:#85afdb21}
+#menu .cmd button:hover{background:#80cfff40}
+#menu .cmd svg{width:16px;height:16px}
+#journalStatus{display:block;color:#e8f3ff;font-weight:500;font-size:13px}
+#menu .today{border-bottom:1px solid #c3dcff25;padding-bottom:1px;margin-bottom:11px}
+#menu .shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:5px 0 12px}
+#menu .shelf button{padding:6px 0;font-size:12px;color:#dceeff}
+#menu .shelf button[data-act="rice"],#menu .shelf button[data-act="sleep"]{background:#cfa47026;border-color:#ffcf9140;color:#ffe7c1}
+#menu .shelf button:hover,#menu .shelf button.active{background:#6086ac77;color:#fff}
+#menu .shelf button.active{border-color:#92e7ff}
+#menu .row span{font-size:13px}
+#menu .row select{min-width:154px;max-width:66%;font-size:13px}
+#menu .cmd kbd{font-size:11px;opacity:.68}
+#daytrip{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:center;padding:7px 10px 7px 17px;border:1px solid #e6f5ff55;border-radius:35px;background:#172943df;color:#ecf6ff;white-space:nowrap;font-size:14px;box-shadow:0 7px 23px #13294727}
+#daytrip button{padding:4px 10px;font-size:12px;border-radius:22px}
+@media(max-width:430px){#menu{right:2.5vw}#daytrip{font-size:12px;gap:9px;bottom:8px;max-width:97vw;white-space:normal}#stopDay{flex:none}}
+
+#speech{position:fixed;left:0;top:0;z-index:1;width:max-content;max-width:min(271px,71vw);display:flex;gap:9px;align-items:center;padding:13px 17px 13px 14px;text-align:left;color:#24386a;background:linear-gradient(146deg,#fffefa,#edf7ff 90%);border:2px solid #fff;border-radius:23px 23px 7px 23px;box-shadow:0 5px 18px #0e285424,0 0 0 1px #6591c64d;line-height:1.6;letter-spacing:.45px;font-size:clamp(14px,1.06vw,26px);font-weight:600;overflow-wrap:anywhere;transform-origin:90% 97%;animation:fishHello .36s cubic-bezier(.15,.89,.33,1.24)}
+#speech svg{flex:0 0 27px;color:#478bce;width:27px;height:27px}
+#speech::before,#speech::after{content:"";position:absolute;width:10px;height:10px;bottom:-14px;right:2px;background:#eff8ff;border-radius:50%;box-shadow:0 1px 2px #30588e35}
+#speech::after{width:5px;height:5px;right:-5px;bottom:-20px}
+#speech.right{border-radius:23px 23px 23px 7px;transform-origin:10% 97%}
+#speech.right::before{left:2px} #speech.right::after{left:-5px}
+#speech:hover{color:#1b5995;background:#fff}
+#speech.reply svg{color:#ce7994}
+#speech.reply{background:linear-gradient(135deg,#fff,#ffeff2)}
+@keyframes fishHello{from{opacity:0;scale:.74;translate:0 8px}to{opacity:1;scale:1;translate:0 0}}
+@media(min-width:2300px){#speech{max-width:440px;padding:20px 26px;border-radius:32px 32px 11px 32px;gap:14px}#speech svg{width:42px;height:42px;flex-basis:42px}}
+.addLine{font-size:12px;display:block;color:#c4d4ed;margin:10px 0 6px}
+.addLine input{display:block;user-select:text;cursor:text;width:100%;border:1px solid #acd6ff4a;border-radius:9px;background:#1423427a;color:white;padding:7px 9px;margin-top:4px}
+.addLine input::placeholder{color:#9eb3d3}
+#useLine{width:100%;font-size:12px}
+#whale-journal{z-index:6}
+#speech{padding:5px 9px 5px 4px;gap:2px;max-width:min(clamp(308px,22vw,465px),82vw)}
+#speechText{text-wrap:balance}
+#speech #speechLine{min-width:0}
+#speech #speakBubble{width:44px;height:44px;flex:0 0 44px;min-width:44px;min-height:44px}
+#speech #speakBubble>*{pointer-events:none}
+#speechText{min-width:0}
+@keyframes tideAppear{from{opacity:0}to{opacity:1}}
+html.onDesk #speech{animation:tideAppear .18s ease-out}
+html.onDesk :is(button,button *,#speech,#daytrip){cursor:default!important}
+html.onDesk #speakBubble:hover{background:#b9dcff;box-shadow:0 0 0 3px #4476ca24}
+html.onDesk #speakBubble.playing:hover{background:#2b548c}
+html.onDesk #daytrip{width:min(404px,92vw);max-width:92vw;justify-content:space-between;white-space:normal}
+html.onDesk #stopDay{flex:none;min-height:36px}
+html.onDesk #msg{bottom:calc(var(--bottom-safe,0px) + 26px)}
+#speechLine,#speakBubble{border:none;border-radius:24px;background:none;color:inherit}
+#speechLine{display:flex;text-align:left;align-items:center;gap:7px;padding:7px 6px 7px 9px;line-height:1.55;font:inherit;letter-spacing:inherit}
+#speech #speakBubble{padding:7px;background:#3976c414;color:#4874ab;flex:none;display:grid;place-items:center}
+#speech #speakBubble:hover{background:#3976c433}
+#speech #speakBubble.playing{background:#396099;color:white}
+#speech #speakBubble svg{width:1.05em;height:1.05em;color:inherit}
+#speech #speakBubble.playing svg{display:none}
+#speech #speakBubble.playing:after{content:"";width:1.05em;height:1.05em;border-radius:3px;box-shadow:inset 0 0 0 .16em #396099;background:white}
+#tapVoice,#readAuto{font-size:12px;width:100%;margin:5px 0 9px}#tapVoice[aria-pressed=true],#readAuto[aria-pressed=true]{background:#975333}
+#bubbleOptions{margin:8px 0 12px}
+#paths{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:5px 0 10px}
+#paths button{position:relative;overflow:hidden;line-height:1;border:1px solid #e3eeff42;border-radius:10px;padding:0;isolation:isolate}
+#paths img{display:block;width:100%;aspect-ratio:1.48;object-fit:cover;transition:transform .35s}
+#paths span{position:absolute;inset:auto 0 0;padding:16px 0 7px;background:linear-gradient(transparent,#0c1633ce);font-size:12px;text-shadow:0 1px 2px #162847;letter-spacing:.06em}
+#paths button:hover img{transform:scale(1.09)}
+#paths button[aria-pressed=true]{border-color:#abedff}
+#paths button[aria-pressed=true]:after{content:'';position:absolute;right:6px;top:6px;background:#a6efff;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 2px #254468a8}
+#journey{margin:9px 0 6px;border:1px solid #accff833;padding:3px 10px;background:#8ec8ff0c;border-radius:12px}
+#journey summary{font-size:13px;font-weight:600}
+#journey summary span{float:right;font-size:12px;color:#a6dcff;font-weight:400}
+#journey p{margin:4px 0 8px}
+#tones{display:flex;gap:6px;margin:7px 0}
+#tones button{flex:1;font-size:12px;padding:7px 0;color:#dbefff}
+#tones button[aria-pressed=true]{background:#2e608a;color:white;border-color:#9edbff}
+#lineSub{font-size:12px;color:#c0dbff;text-align:center;margin:6px 0 8px;min-height:20px}
+</style>
+</head>
+<body>
+<main id="scene" aria-label="星潮初遇。移动鼠标引导小鲸鱼，轻点女孩、小鲸、天空或地面。按 H 选地点。">
+<img id="back" alt="">
+<img id="poster" decoding="async" alt="">
+<canvas id="ocean"></canvas>
+<canvas id="spark"></canvas>
+<div id="tint"></div>
+</main>
+<div id="speech" hidden><button id="speechLine" title="点一下接话" aria-live="polite">
+<svg viewBox="0 0 34 30" fill="none" aria-hidden="true">
+<path d="M2 17C2 10 12 8 17 12S24 19 27 13Q20 11 23 5Q27 5 29 10Q30 7 34 7Q34 14 29 15Q27 27 14 26Q3 25 2 17Z" fill="currentColor"/>
+<path d="M4 21Q10 22 15 21T24 22Q12 28 4 21Z" fill="white"/>
+<circle cx="9" cy="16" r="1.6" fill="white"/><path d="M12 8Q8 4 7 5M14 8Q16 3 18 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg><span id="speechText"></span></button><button id="speakBubble" title="有声播放这一句" aria-label="有声播放这一句"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M2 8h3l5-4v12l-5-4H2Z"/><path d="M13 7q3 3 0 6m2-9q6 6 0 12"/></svg></button></div>
+<div id="talk" hidden role="status"></div>
+<button id="knob" title="壁纸设置 (H)" aria-label="壁纸设置" aria-expanded="false">
+<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5h4m4 0h8M2 15h8m4 0h4"/><circle cx="8" cy="5" r="2"/><circle cx="12" cy="15" r="2"/></svg>
+</button>
+<section id="menu" hidden>
+<h1>星潮初遇<span id="shoreText"></span></h1>
+<div class="today">
+<span id="journalStatus">星潮海岸</span>
+<div class="cmd">
+<button id="showDay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>看她的一天</button>
+<button id="journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M3 5q4-2 9 .5Q17 3 21 5v14q-4-2-9 .5-5-2.5-9-.5ZM12 5.5v14M16 4.4v6.3l1.5-1 1.5 1V4.4"/></svg>鲸鱼日记 <kbd>J</kbd></button>
+</div></div>
+<p>点她冒泡，点文字接话。每次启动默认静音。点下沿叫她走近，点手掌击掌。点饭碗再扒一口，点被子叫醒她。</p>
+<button id="tapVoice" aria-pressed="false">点她说话 · 已关</button>
+<details id="journey"><summary>和她去旅行<span>九处风景</span></summary>
+<div id="paths"></div>
+<label class="row"><span>换景节奏</span><select id="trips"><option value="0">随活动换景</option><option value="1">慢慢逛</option><option value="2">只在海边</option></select></label>
+<p>点风景就出发。点鲸鱼灯调暗阁楼，点红邮筒寄信。慢慢逛会在一处多待一会儿。</p>
+</details>
+<button class="come" data-act="close">来我面前 <kbd>C</kbd></button>
+<label class="row"><span>陪伴方式</span><select id="mode"><option value="0">自动远近</option><option value="3">常驻近景</option><option value="1">自由漫游</option><option value="2">只看原画</option></select></label>
+<label class="row"><span>作息</span><select id="routine"><option value="0">跟随北京时间</option><option value="1">随心玩耍</option></select></label>
+<div id="mini" class="shelf">
+<button data-act="rice">扒白饭</button><button data-act="sleep">盖被睡觉</button><button data-act="kite">放风筝</button><button data-act="fish">钓小鱼</button>
+<button data-act="bubble">吹泡泡</button><button data-act="paint">画小鲸</button><button data-act="photo">拍照片</button><button data-act="stars">观星</button>
+</div>
+<details><summary>更多日常和小动作</summary>
+<div class="shelf">
+<button data-act="stretch">伸懒腰</button><button data-act="tea">喝热茶</button><button data-act="letter">寄封信</button><button data-act="read">读故事</button>
+<button data-act="umbrella">撑花伞</button><button data-act="snowman">堆雪人</button><button data-act="kneel">玩水</button><button data-act="hug">抱鲸</button>
+<button data-act="bounce">跳跃</button><button data-act="wave">挥手</button><button data-act="rest">打盹</button><button data-act="run">跑跑</button>
+</div>
+<p>点地面走动，点高处跳跃。手动选择的动作优先。<br>自动远近和自由漫游会跟随北京时间作息。<br>06:45 起床　07:20 早饭　11:45 午饭<br>12:45–13:30 午睡　18:00 晚饭　22:30 入睡</p>
+</details>
+<button data-act="home" style="width:100%;font-size:12px;margin-top:9px">回到海上原画</button>
+<details id="bubbleOptions"><summary>气泡闲聊</summary>
+<label class="row"><span>冒泡频率</span><select id="banter"><option value="0">偶尔 · 2–4 分钟</option><option value="1">活泼 · 35–65 秒</option><option value="2">安静 · 8–12 分钟</option><option value="3">仅手动</option><option value="4">关闭</option></select></label>
+<p>点文字接话，点喇叭播放这一句。仅手动时点她仍会回应。关闭后不冒泡，也不播放点按语音。</p>
+<div class="btns" style="margin-top:8px"><button id="sayLine">冒个泡 · B</button><button id="sayMeme">来句招牌梗</button></div>
+<label class="addLine" for="lineBank">鲸言点选 · 138 组对话</label>
+<div style="display:flex;gap:6px;font-size:12px"><select id="lineBank" style="min-width:0;flex:1;background:#1c3457"></select><button id="lineNow">冒泡</button></div>
+<label class="addLine">我的口头禅<input id="myLine" aria-label="我的口头禅" type="text" maxlength="30" placeholder="限 30 字，自定义句仅显示文字" autocomplete="off"></label>
+<button id="useLine">保存到本机</button>
+</details>
+<div class="live"><button id="refresh">刷新</button><span id="weatherText"></span><p id="daylight"></p></div>
+<label class="row"><span>海边建筑</span><select id="coast"><option value="0">随天气和时间</option><option value="1">风车港</option><option value="2">灯笼水乡</option><option value="3">雪松钟楼</option><option value="4">星轮码头</option><option value="5">原海岸</option></select></label>
+<label class="row"><span>天色</span><select id="phase"><option value="0">跟随北京时间</option><option value="1">晨曦</option><option value="2">晴昼</option><option value="3">晚霞</option><option value="4">蓝调原景</option><option value="5">月夜</option></select></label>
+<label class="row"><span>天气</span><select id="weather"><option value="0">跟随北京天气</option><option value="1">晴朗</option><option value="2">多云</option><option value="3">薄雾</option><option value="4">细雨</option><option value="5">阵雨</option><option value="6">雷雨</option><option value="7">飘雪</option><option value="8">大雪</option></select></label>
+<details id="voiceOptions"><summary>语音与音量</summary>
+<p>「点她说话」仅在本次运行中生效。鼠标经过只做动作。点一下试听，再点停止。</p>
+<div id="tones"><button data-clip="132" aria-pressed="false">招呼 · 哦鲸鲸</button><button data-clip="255" aria-pressed="false">开饭啦</button><button data-clip="276" aria-pressed="false">悄悄话</button></div>
+<div role="status" id="lineSub">选一句听听她的语气</div>
+<div class="btns"><button id="allow">静音 · 点此开启</button><button id="listen">试听一句</button></div>
+<label class="row"><span>音量</span><input type="range" id="level" min="0" max="60" value="12"><output id="vlevel">12%</output></label>
+<p id="voiceNote"></p>
+ <button id="readAuto" aria-pressed="false">自动朗读已关 · 本次开启</button>
+ <p>气泡使用鲸鱼娘同人配音。开启自动朗读后会出声，按 Esc 或离开窗口关闭。气泡喇叭可单次播放。</p>
+</details>
+<details><summary>桌面与性能</summary>
+<label class="row"><span>桌面图标</span><select id="side"><option value="0">靠左</option><option value="1">靠右</option><option value="2">两侧</option><option value="3">均匀</option></select></label>
+<label class="row"><span>图标区遮光</span><input type="range" id="shade" min="0" max="64"><output id="dark"></output></label>
+<label class="row"><span>全局遮光</span><input type="range" id="dim" min="0" max="55"><output id="tone"></output></label>
+<label class="row"><span>动效幅度</span><input type="range" id="motion" min="25" max="120"><output id="amount"></output></label>
+<label class="row"><span>流畅度</span><select id="fps"><option value="0">自动 · 随动作提速</option><option value="1">省电 · 12 帧</option><option value="2">固定 · 30 帧</option><option value="3">高帧 · 约 60 帧</option></select></label>
+<p>自动档在跑跳、换景和移动鼠标时提速，熟睡时省电。高帧档持续提速，耗电更高。实际帧率随屏幕刷新率变化。</p>
+</details>
+<div class="btns"><button id="reset">还原</button><button id="pause">暂停</button><button id="expand">全屏</button></div>
+<p class="credit">天气动效源自 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a></p>
+</section>
+<div id="daytrip" hidden><span id="tripLabel"></span><button id="stopDay">结束预览</button></div>
+<div id="msg" role="status" hidden></div>
+<!--@ART-->
+<script>
+@@CODE@@
+</script>
+</body></html>
