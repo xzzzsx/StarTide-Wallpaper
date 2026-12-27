@@ -31,7 +31,6 @@ sealed class TideWindow : Form {
  [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h,int index,int value);
  [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h,uint color,byte alpha,uint mask);
  [DllImport("user32.dll")] static extern bool EnumWindows(Visit cb,IntPtr data);
- [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
  delegate bool Visit(IntPtr hwnd, IntPtr data);
  [StructLayout(LayoutKind.Sequential)] struct Rect { public int left,top,right,bottom; }
  static readonly IntPtr Z=IntPtr.Zero;
@@ -56,7 +55,9 @@ sealed class TideWindow : Form {
    try{
     if(File.Exists(logPath)&&new FileInfo(logPath).Length>200000)File.WriteAllText(logPath,"");
     Application.ThreadException+=(s,e)=>Log(e.Exception.ToString());
+    using(var mascot=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath))
     using(var wall=new TideWindow()){
+     if(mascot!=null)wall.Icon=mascot;
      wall.openOptions=arg=="edit";wall.Launch(arg=="test");Application.Run(new ApplicationContext(wall));
     }
    }catch(Exception e){Log(e.ToString());}
@@ -128,21 +129,11 @@ sealed class TideWindow : Form {
   menu.Items.Add("重新载入",null,(s,e)=>Reload());
   menu.Items.Add(new ToolStripSeparator());
   menu.Items.Add("退出并恢复原桌面",null,(s,e)=>Close());
-  tray.Text="星潮初遇 · 双击打开设置";tray.Icon=MakeIcon();tray.ContextMenuStrip=menu;
+  tray.Text="星潮初遇 · 双击打开设置";tray.Icon=Icon;tray.ContextMenuStrip=menu;
   tray.DoubleClick+=(s,e)=>Edit();tray.Visible=true;
   tick.Interval=16;tick.Tick+=(s,e)=>Input();
   status.Interval=150;status.Tick+=(s,e)=>MonitorState();status.Start();
   BeginInvoke(new Action(Init));
- }
- Icon MakeIcon(){
-  using(var b=new Bitmap(48,48))using(var g=Graphics.FromImage(b)){
-   g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-   g.FillEllipse(Brushes.CornflowerBlue,0,1,46,46);
-   g.FillEllipse(Brushes.AliceBlue,5,17,29,20);g.FillEllipse(Brushes.AliceBlue,30,14,6,14);
-   g.FillEllipse(Brushes.White,26,10,8,8);g.FillEllipse(Brushes.White,34,8,7,9);
-   g.FillEllipse(Brushes.MidnightBlue,11,23,4,5);g.FillEllipse(Brushes.LightPink,8,28,6,3);
-   IntPtr h=b.GetHicon();var ico=(Icon)Icon.FromHandle(h).Clone();DestroyIcon(h);return ico;
-  }
  }
  async void Init(){
   try{

@@ -6,7 +6,7 @@
 - [ZipZipPipe 的鲸鱼娘女仆造型与三视图](https://www.bilibili.com/opus/1238267551429951496)
 - [AI Girls Atlas 收录的角色参考](https://github.com/HABAI182/ai-girls-atlas/blob/main/characters/deepseek/README.md)
 
-项目以《星潮初遇》为基础，借助图像生成工具绘制场景、动作和道具，使用 Real-ESRGAN 动漫模型超分。作品包含二次构图、分层、动画、天气与交互改编。立绘、同人插画、相关动画与演示画面沿用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，请保留署名、标明改编、限非商业使用并以相同方式共享。本作品与 DeepSeek 官方无隶属关系。
+项目以《星潮初遇》为基础，借助图像生成工具绘制场景、动作和道具，使用 Real-ESRGAN 动漫模型超分。作品包含二次构图、分层、动画、天气与交互改编。桌面图标、立绘、同人插画、相关动画与演示画面沿用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，请保留署名、标明改编、限非商业使用并以相同方式共享。本作品与 DeepSeek 官方无隶属关系。
 
 ## 语音和天气
 
