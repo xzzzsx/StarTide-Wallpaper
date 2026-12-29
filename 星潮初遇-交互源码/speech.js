@@ -109,7 +109,7 @@ const chat={
  },
  show(pair,span=6.8,tapped=false){
   if(opt.banter===4||!pair)return;
-  readBubble.stop();this.pair=pair;this.first=false;this.shown=true;this.replied=false;this.position='';
+  readBubble.stop();this.pair=pair;this.first=false;this.shown=true;this.replied=false;this.position='';this.tapped=tapped;
   this.history.push(pair[0]);if(this.history.length>24)this.history.shift();
   $('speechText').textContent=pair[0];this.el.classList.remove('reply');this.el.hidden=false;
   if(!safeUI.desktop)$('speechLine').title='点一下接话';
@@ -129,10 +129,10 @@ const chat={
   this.position={...safeUI.bubble(this.el),vw:innerWidth,vh:innerHeight};
  },
  // 主动点按随时接话。它和定时闲聊分开，仍尊重彻底关闭。
- respond(key){
+ respond(key,line=null){
   if(opt.banter===4||paused||document.hidden||window.coveredByWork)return;
   quiet();
-  const pair=key==='sleep'?['嘘……小鲸已经睡着了。','被角留给它，枕头分我一半。']:this.pick(chatter[key]?key:'meme');
+  const pair=line||this.pick(chatter[key]?key:'meme');
   if(daily.tour){this.lastTour=daily.tour.index;this.tourDone=true}
   else this.lastTour=-1;
   this.show(pair,7.4,true);
@@ -157,7 +157,7 @@ const chat={
    }
   }
   if(this.shown){
-   if(t>this.until||road.on&&road.state==='sleep'&&road.age<.3&&!this.pair[0].startsWith('嘘'))this.hide();
+   if(t>this.until||!this.tapped&&road.on&&road.state==='sleep'&&road.age<.3&&!this.pair[0].startsWith('嘘'))this.hide();
    else this.place();
   }
  }

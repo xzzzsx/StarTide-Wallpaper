@@ -3,6 +3,25 @@
  const bridge=window.chrome?.webview;
  if(!bridge)return;
  const send=msg=>bridge.postMessage(msg);
+ // 等本机播放器报告可见状态再启动天气定时器。浏览器单文件版直接启动。
+ window.waitForDesk=true;
+ let hiddenSince=0;
+ function power(fps){
+  const first=!!window.waitForDesk,was=!!window.coveredByWork,hide=fps<0;
+  window.waitForDesk=false;
+  if(!first&&was===hide&&backgroundFps===Math.max(0,fps))return;
+  window.coveredByWork=hide;backgroundFps=Math.max(0,fps);
+  cancelFrame();boostUntil=0;
+  if(hide){hiddenSince=Date.now();hush();syncWeather();return}
+  if(first||was){
+   if(was&&Date.now()-hiddenSince>8000){
+    chat.hide();daily.pending=null;
+    if(!daily.tour)chat.delay();
+   }
+   daily.readClock(true);climate(0,true);syncWeather();
+  }
+  needsDraw=true;schedule();
+ }
  function hush(){cancelHold();updateVoice(false);readBubble.toggle(false)}
  const done=document.createElement('button');
  done.textContent='完成设置 · 返回桌面';done.hidden=true;
@@ -38,8 +57,7 @@
   edit(){done.hidden=false;layout();if(menu.hidden)toggle()},
   back(){done.hidden=true;layout();hideMenu();if(diary.visible)diary.close();hush()},
   mute(){hush();setTapVoice(false)},focuslost:hush,cancel:cancelHold,ask(){chat.ask(true)},pause,
-  cover(){hush();window.coveredByWork=true;last=stamp=0},
-  uncover(){if(!window.coveredByWork)return;window.coveredByWork=false;last=stamp=0;daily.readClock(true);updateStation();schedule()},
+  cover(){power(-1)},uncover(){power(0)},work(){power(10)},sliver(){power(4)},
   tour(){if(daily.tour)daily.endTour();else daily.startTour()},
   near(){callNear()}
  };

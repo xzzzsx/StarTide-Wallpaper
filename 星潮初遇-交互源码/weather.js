@@ -13,11 +13,13 @@ try{
  const entry=JSON.parse(localStorage.getItem(skyStore));
  if(entry&&unpackWeather(entry.d)&&Date.now()-entry.at<172800000){station=entry.d;received=entry.at}
 }catch{}
+let pendingWeather=null;
+function canRefresh(){return !document.hidden&&!globalThis.coveredByWork&&!globalThis.waitForDesk}
 async function updateStation(force=false){
- if(updating||opt.weather!==0||document.hidden)return;
+ if(updating||opt.weather!==0||!canRefresh())return;
  const now=Date.now();if(!force&&((now-received>=0&&now-received<1800000)||now<retryAfter))return;
  updating=true;updateReadout();
- const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),9000);
+ const ctrl=pendingWeather=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),9000);
  try{
   const reply=await fetch(CITY_URL,{credentials:'omit',signal:ctrl.signal,cache:'no-store',referrerPolicy:'no-referrer'});
   if(!reply.ok)throw Error('网络不可用');
@@ -25,8 +27,12 @@ async function updateStation(force=false){
   if(Math.abs(Date.parse(next.current.time+'+08:00')-now)>10800000)throw Error('天气已过期');
   received=Date.now();station=next;retryAfter=0;problem='';
   try{localStorage.setItem(skyStore,JSON.stringify({at:received,d:next}))}catch{}
- }catch(e){problem='暂时离线';retryAfter=Date.now()+600000}
- finally{clearTimeout(timeout);updating=false;priorKey='';updateReadout()}
+ }catch(e){if(pendingWeather===ctrl){problem='暂时离线';retryAfter=Date.now()+600000}}
+ finally{
+  clearTimeout(timeout);updating=false;priorKey='';
+  const canceled=pendingWeather!==ctrl;pendingWeather=null;
+  if(canRefresh()){updateReadout();if(canceled)updateStation()}
+ }
 }
 function conditions(code){
  if(code>=95)return 6;
@@ -92,10 +98,18 @@ function updateReadout(){
  $('refresh').disabled=manualWx||updating;
 }
 const atmo={};
-function startWeather(){
+function syncWeather(){
+ if(!canRefresh()){
+  clearInterval(wxTicker);wxTicker=0;
+  if(pendingWeather){pendingWeather.abort();pendingWeather=null}
+  return;
+ }
+ if(!wxTicker)wxTicker=setInterval(()=>{if(canRefresh()){updateReadout();updateStation()}},60000);
  updateReadout();updateStation();
- wxTicker=setInterval(()=>{if(!document.hidden){updateReadout();updateStation()}},60000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateReadout();updateStation()}});
+}
+function startWeather(){
+ syncWeather();
+ document.addEventListener('visibilitychange',syncWeather);
  window.addEventListener('online',()=>{retryAfter=0;updateStation()});
  $('refresh').onclick=()=>updateStation(true);
 }

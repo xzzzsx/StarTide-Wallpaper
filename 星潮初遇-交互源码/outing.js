@@ -48,7 +48,7 @@ const outing={
   this.item=this.fetch(key);this.start=start;this.key=key;this.boat=!!boat;
   this.origin={x:road.x,y:road.base,s:road.scale};this.cue=-99;
   this.bubbles=[];this.popped.clear();this.last=-1;this.photo=-1;this.stamp=0;
-  this.prev=-1;road.frame=6;road.bob=0;road.carry=0;
+  this.prev=-1;road.frame=6;road.bob=0;road.carry=0;this.replyUntil=-1;
   this.layout(id,0,0);this.index=0;
  },
  layout(id,a,u){
@@ -109,7 +109,7 @@ const outing={
   r.age+=dt;
   const a=r.age,u=cap(a/r.wait);
   this.layout(id,a,u);
-  const n=this.index=this.pose(id,a,u);
+  const n=this.index=t<this.replyUntil?this.replyIndex:this.pose(id,a,u);
   if(n!==this.prev){
    this.stamp=a;
    if(id==='rice'&&(n===4||n===7)||id==='stretch'&&n===3||id==='paint'&&n===1||id==='snowman'&&n===1){
@@ -132,7 +132,7 @@ const outing={
  },
  hit(x,y){
   const dx=(x-road.x)/road.scale,dy=(y-road.y)/road.scale;
-  return Math.abs(dx)<(road.state==='sleep'?201:141)&&dy<12&&dy>(road.state==='sleep'?-212:-303);
+  return Math.abs(dx)<(road.state==='sleep'?210:157)&&dy<14&&dy>(road.state==='sleep'?-219:-310);
  },
  react(x,y){
   if(!this.active())return false;

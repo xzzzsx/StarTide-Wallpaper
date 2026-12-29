@@ -1,7 +1,7 @@
 // 双分辨率离线打包，母版只在制备贴图时读取一次。
 const fs=require('node:fs'),path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
-const atlas={};
+const atlas={reactions:'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'reactions.png')).toString('base64')};
 for(const key of ['sea1920','sea3840','open1920','open3840','eyes','land','whale','poses','near','high','coasts','front']) atlas[key]=read('cache/'+key+'.txt').trim();
 for(const key of ["meadow","grove","kitchen","sunroom","bedroom","lane","snow","post","summit"])for(const w of [256,1920,3840]){
  const tile=read('cache/'+key+w+'.txt').trim();
@@ -34,7 +34,7 @@ const credit='/*\n星潮初遇 · 角色原作 上善无形，女仆造型 ZipZi
 const embedded=Object.entries(atlas).map(([name,uri])=>'<script type="application/octet-stream" id="art-'+name+'">'+uri+'</script>').join('\n');
 const code=credit+'const bubbleIndex='+JSON.stringify(bubbleIndex)+',cells='+JSON.stringify(cells)+',atlas=Object.create(null),voices='+JSON.stringify(voices)+';\n'+
  'for(const el of document.querySelectorAll(\'script[id^="art-"]\')){const name=el.id.slice(4); Object.defineProperty(atlas,name,{get(){return el.textContent}});el.remove()}\n'+
- ['eyes','nearEyes','layers','engine','light','trail','breeze','placesFX','motion','precipitation','weather','pier','harbor','diary','raft','daily','pastimes','outing','roam','visit','voice','chatter','bubbleSpace','speech','readBubble','main'].map(k=>read(k+'.js')).join('\n;\n');
+ ['eyes','nearEyes','layers','engine','light','trail','breeze','placesFX','motion','precipitation','weather','pier','harbor','diary','raft','daily','pastimes','outing','roam','visit','voice','chatter','bubbleSpace','speech','readBubble','reactions','main'].map(k=>read(k+'.js')).join('\n;\n');
 new Function(code);
 const html=read('page.html').replace('@@CODE@@',()=>code).replace('<!--@ART-->',()=>embedded);
 fs.writeFileSync(path.join(__dirname,'../星潮初遇-互动壁纸.html'),html);

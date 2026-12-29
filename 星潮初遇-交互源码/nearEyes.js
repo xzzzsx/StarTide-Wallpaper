@@ -32,8 +32,8 @@
       iris:path('M 747 547 C 749 494 816 495 828 542 Q 837 572 813 588 Q 789 586 761 589 Q 744 575 747 547 Z')
     }
   ];
-  function nearEyes(g,img,t,lookX=0,lookY=0,blink=0,happy=0){
-    const h=lim(happy), b=lim(blink), active=lim(4*Math.hypot(lookX,lookY)+b*20+h*2);
+  function nearEyes(g,img,t,lookX=0,lookY=0,blink=0,happy=0,wink=0){
+    const h=lim(happy), active=lim(4*Math.hypot(lookX,lookY)+blink*20+Math.abs(wink)*20+h*2);
     const driftX=Math.max(-1,Math.min(1,lookX)),driftY=Math.max(-1,Math.min(1,lookY));
     const fill=(p,c)=>{g.fillStyle=c;g.fill(p)};
     const stroke=(p,c,w)=>{g.lineWidth=w;g.strokeStyle=c;g.stroke(p)};
@@ -107,7 +107,7 @@
       g.restore();
     }
     function eye(o){
-      const {d}=o;
+      const {d}=o,b=lim(Math.max(blink,d*wink));
       const close=o.shut.map((z,i)=>lerp(z,o.joy[i],h));
       const [x,y,ax,ay,bx,by,cx,cy,ex,ey,fx,fy,nx,ny]=o.open.map((z,i)=>lerp(z,close[i],b));
       const lid=new Path2D();

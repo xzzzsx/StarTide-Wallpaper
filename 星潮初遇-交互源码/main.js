@@ -60,6 +60,7 @@ function draw(){
  const weather=trail.weather();
  if(!trail.inside&&weather&&weather.snow+weather.rain>.012)window.precipitation(ctx,tide.t,weather,flow,tide.cursor);
  if(visit.active)visit.draw(ctx);
+ reaction.draw(ctx);
  chat.tick();
  needsDraw=false;
 }
@@ -102,17 +103,39 @@ const pacing={
   stamp=ms;return true;
  }
 };
-function schedule(){if(!raf&&!manual&&!document.hidden)raf=requestAnimationFrame(frame)}
+// 普通桌面沿用显示器分频。工作时只为要画的帧预约回调，避免每秒空转 144 次。
+let backgroundFps=0,slowTimer=0,boostUntil=0;
+function cancelFrame(){
+ if(raf)cancelAnimationFrame(raf);
+ clearTimeout(slowTimer);raf=slowTimer=0;
+ last=stamp=pacing.prev=0;pacing.samples.length=0;
+}
+function stopping(){return manual||document.hidden||globalThis.coveredByWork}
+function wakePointer(){
+ if(!backgroundFps||stopping()||paused)return;
+ boostUntil=performance.now()+2700;
+ if(slowTimer){clearTimeout(slowTimer);slowTimer=0;schedule()}
+}
+function schedule(){
+ if(raf||slowTimer||stopping())return;
+ raf=requestAnimationFrame(frame);
+}
 function frame(ms){
  raf=0;
- if(manual||document.hidden)return;
+ if(stopping())return;
  if(paused){if(needsDraw)draw();return}
- if(pacing.due(ms)){
-  const lapse=last?Math.min(.12,(ms-last)/1000):0;
+ const slow=backgroundFps>0&&ms>=boostUntil;
+ if(slow||pacing.due(ms)){
+  // 4 帧档也按真实时间推进。完全遮挡时清空时钟，返回后不补画过去的帧。
+  const lapse=last?Math.max(0,Math.min(slow?.36:.12,(ms-last)/1000)):0;
   last=ms;
   climate(lapse);tide.tick(lapse,opt.motion/100);road.tick(lapse);draw();
  }
- schedule();
+ if(slow){
+  const fps=opt.fps===1&&road.state==='sleep'?Math.min(8,backgroundFps):backgroundFps;
+  const delay=1000/fps-(performance.now()-ms)-Math.min(pacing.period*.5,9);
+  slowTimer=setTimeout(()=>{slowTimer=0;schedule()},Math.max(1,delay));
+ }else schedule();
 }
 const coords=e=>{
  const b=surface.getBoundingClientRect();
@@ -157,7 +180,7 @@ scene.addEventListener('mousemove',e=>{
   knob.classList.add('near');clearTimeout(hideAt);
   hideAt=setTimeout(()=>{if(menu.hidden)knob.classList.remove('near')},2150);
  }
- if(!paused){const [x,y]=coords(e);tide.move(x,y);tide.hover(x,y);visit.pet(x,y)}
+ if(!paused){wakePointer();const [x,y]=coords(e);tide.move(x,y);tide.hover(x,y);visit.pet(x,y)}
 });
 scene.addEventListener('touchmove',e=>{if(loaded&&!paused)tide.move(...coords(e.touches[0]))},{passive:true});
 knob.onclick=toggle;$('expand').onclick=fullscreen;$('pause').onclick=pause;
@@ -174,7 +197,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Space'){pause();notice(paused?'已暂停 · 按空格继续':'已继续')}
  if(e.code==='KeyF')fullscreen();
 });
-document.addEventListener('visibilitychange',()=>{last=stamp=0;if(loaded)schedule()});
+document.addEventListener('visibilitychange',()=>{cancelFrame();if(loaded)schedule()});
 field.addEventListener('webglcontextlost',e=>{e.preventDefault();field.hidden=true;poster.hidden=false;manual=true});
 field.addEventListener('webglcontextrestored',()=>{paint=renderer(field,sheets);if(paint.background)paint.background(trail.background());manual=false;field.hidden=false;poster.hidden=true;schedule()});
 let resizing;
@@ -194,9 +217,9 @@ async function refreshSize(){
 }
 async function init(){
  poster.src=atlas['sea'+desired()];sheets.whale.src=atlas.whale;sheets.land.src=atlas.land;irisMap.src=atlas.eyes;
- poses.src=atlas.poses;emptySea.src=atlas['open'+desired()];
+ poses.src=atlas.poses;emptySea.src=atlas['open'+desired()];reaction.art.src=atlas.reactions;
  stepsArt.src=atlas.front;portrait.src=desired()>1920?atlas.high:atlas.near;coastMap.src=atlas.coasts;
- await Promise.all([poster,sheets.whale,sheets.land,irisMap,poses,emptySea,stepsArt,portrait,coastMap].map(i=>i.decode()));
+ await Promise.all([poster,sheets.whale,sheets.land,irisMap,poses,emptySea,stepsArt,portrait,coastMap,reaction.art].map(i=>i.decode()));
  fit();paint=renderer(field,sheets);
  loaded=true;trail.option=opt.trips;daily.readClock(true);climate(0,true);startWeather();modeSync();tide.tick(0,opt.motion/100);road.tick(0);
  await trail.ready;draw();poster.hidden=true;

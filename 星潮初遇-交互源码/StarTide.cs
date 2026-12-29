@@ -26,6 +26,7 @@ sealed class TideWindow : Form {
  [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h,ref Point p);
  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int button);
+ [DllImport("user32.dll")] static extern int GetMessageTime();
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,int message,IntPtr w,IntPtr l);
  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
  [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h,int index,int value);
@@ -65,6 +66,57 @@ sealed class TideWindow : Form {
  }
  static IntPtr Child(IntPtr parent,string name){return FindWindowEx(parent,Z,name,null);}
  IntPtr desktop,worker,icons,view,list,mouse;
+ // 鼠标快点可能短于一帧。只在桌面是前台时订阅鼠标键变化，移开即撤销。
+ // 不装钩子、不拦截资源管理器，既有轮询同时照顾触控板和没有原始输入的环境。
+ [StructLayout(LayoutKind.Sequential)]
+ struct MouseDevice { public ushort page,usage; public uint flags; public IntPtr target; }
+ // 本程序编译为 x64。RAWINPUTHEADER 占 24 字节，RAWMOUSE 的按钮联合体从偏移 4 开始。
+ [StructLayout(LayoutKind.Explicit,Size=48)]
+ struct MousePacket { [FieldOffset(0)] public uint type; [FieldOffset(28)] public ushort buttons; }
+ [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(ref MouseDevice d,uint count,uint size);
+ [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr data,uint command,out MousePacket packet,ref uint size,uint headerSize);
+ bool listenMouse,rawFailed;
+ void FastButtons(bool enabled){
+  if(enabled==listenMouse||rawFailed&&enabled)return;
+  var d=new MouseDevice{page=1,usage=2,flags=enabled?0x100u:1u,target=enabled?Handle:Z};
+  if(RegisterRawInputDevices(ref d,1,(uint)Marshal.SizeOf(typeof(MouseDevice))))listenMouse=enabled;
+  else if(enabled)rawFailed=true;
+ }
+ [DllImport("user32.dll")] static extern IntPtr RegisterPowerSettingNotification(IntPtr h,ref Guid setting,uint flags);
+ [DllImport("user32.dll")] static extern bool UnregisterPowerSettingNotification(IntPtr registration);
+ [DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(IntPtr h,int flags);
+ [DllImport("wtsapi32.dll")] static extern bool WTSUnRegisterSessionNotification(IntPtr h);
+ static Guid displayState=new Guid("6fe69556-704a-47a0-8f24-c28d936fda47");
+ IntPtr powerRegistration;
+ bool sessionNotifications,locked,screenOff;
+ void WatchDisplay(){
+  sessionNotifications=WTSRegisterSessionNotification(Handle,0);
+  powerRegistration=RegisterPowerSettingNotification(Handle,ref displayState,0);
+  if(!sessionNotifications||powerRegistration==Z)Log("系统显示状态通知未完全启用");
+ }
+ void UnwatchDisplay(){
+  if(sessionNotifications)WTSUnRegisterSessionNotification(Handle);
+  if(powerRegistration!=Z)UnregisterPowerSettingNotification(powerRegistration);
+ }
+ protected override void WndProc(ref Message m){
+  // 只订阅当前用户会话的锁定/解锁和显示器开关，不修改 Windows 电源方案。
+  if(m.Msg==0x2b1&&(m.WParam.ToInt64()==7||m.WParam.ToInt64()==8)){
+   locked=m.WParam.ToInt64()==7;nextLayout=0;
+  }else if(m.Msg==0x218&&m.WParam.ToInt64()==0x8013&&m.LParam!=Z){
+   var id=(Guid)Marshal.PtrToStructure(m.LParam,typeof(Guid));
+   if(id==displayState&&Marshal.ReadInt32(m.LParam,16)>=4){
+    screenOff=Marshal.ReadInt32(m.LParam,20)==0;nextLayout=0;
+   }
+  }
+  if(m.Msg==0xff&&listenMouse&&ready&&!covered&&!going&&!editing&&!testing){
+   MousePacket packet;uint size=48;
+   if(GetRawInputData(m.LParam,0x10000003,out packet,ref size,24)==48&&packet.type==0){
+    if((packet.buttons&1)!=0)Input(true);
+    if((packet.buttons&2)!=0)Input(false);
+   }
+  }
+  base.WndProc(ref m);
+ }
  bool raised,editing,going,ready,covered,activeDesktop,drag,prevButton,testing;
  bool mutedForWork,openOptions;
  Point previous=new Point(-1,-1);
@@ -117,7 +169,7 @@ sealed class TideWindow : Form {
    System.Threading.Thread.Sleep(500);
   }
   bounds=Screen.PrimaryScreen.Bounds;Size=bounds.Size;
-  Mount();Show();
+  Mount();Show();WatchDisplay();
   var menu=new ContextMenuStrip();
   menu.Items.Add("星潮初遇  ·  壁纸设置",null,(s,e)=>Edit());
   menu.Items.Add("来我面前",null,(s,e)=>Send("near"));
@@ -157,8 +209,8 @@ sealed class TideWindow : Form {
     string msg=e.TryGetWebMessageAsString();
     if(msg=="ready"){
      Log("网页已就绪 "+web.ClientSize+" 引擎 "+env.BrowserVersionString);
-     ready=true;covered=false;previous=new Point(-1,-1);mouse=Z;
-     sentLayout=null;nextScan=0;RefreshIcons(true);
+     ready=true;covered=false;loadMode=-1;nextLayout=0;previous=new Point(-1,-1);mouse=Z;
+     sentLayout=null;nextScan=0;if(testing||openOptions)RefreshIcons(true);
      if(testing)Inspect(true);else if(openOptions){openOptions=false;BeginInvoke(new Action(Edit));}else MonitorState();
     }else if(msg=="failed")Fail("动画载入失败");
     else if(msg=="icons"&&(!covered||testing))RefreshIcons();
@@ -172,30 +224,103 @@ sealed class TideWindow : Form {
  void Fail(string message){Log(message);if(!going)BeginInvoke(new Action(Close));}
  void Clean(){
   if(going)return;going=true;ready=false;
-  tick.Stop();status.Stop();tray.Visible=false;tray.Dispose();
+  UnwatchDisplay();FastButtons(false);tick.Stop();status.Stop();tray.Visible=false;tray.Dispose();
   foreach(var ev in signals.Values)ev.Dispose();
   if(dialog!=null)dialog.Dispose();Log("已退出");
  }
- void Reload(){if(ready&&!going){Release();Send("focuslost");ready=false;tick.Stop();web.CoreWebView2.Reload();}}
+ void Reload(){if(ready&&!going){MemoryTarget(false);FastButtons(false);Release();Send("focuslost");ready=false;tick.Stop();web.CoreWebView2.Reload();}}
  void Send(string action){if(ready&&!going)web.CoreWebView2.PostWebMessageAsString(action);}
  void Edit(){
   if(!ready||going||testing)return;
   if(editing){dialog.Activate();Send("edit");return;}
   mutedForWork=false;
-  editing=true;tick.Stop();Release();covered=false;Send("uncover");
+  editing=true;FastButtons(false);tick.Stop();Release();SwitchBudget(locked||screenOff?Hidden:Normal);
   dialog=new Form{Text="星潮初遇 · 调整壁纸",FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,Bounds=bounds,ShowInTaskbar=true,BackColor=BackColor,Icon=tray.Icon};
   dialog.FormClosing+=(s,e)=>{if(editing&&e.CloseReason==CloseReason.UserClosing&&!going){e.Cancel=true;BeginInvoke(new Action(Back));}};
   dialog.Show();Mount();dialog.Activate();web.Focus();Send("edit");
  }
  void Back(){
   if(!editing||going)return;
-  editing=false;Send("back");Mount();dialog.Close();dialog.Dispose();dialog=null;MonitorState();
+  editing=false;nextLayout=0;Send("back");Mount();dialog.Close();dialog.Dispose();dialog=null;MonitorState();
  }
- bool IsCovered(IntPtr fg){
-  if(fg==Z||fg==icons||fg==desktop||fg==worker||fg==Handle||IsIconic(fg)||!IsWindowVisible(fg))return false;
-  var a=Screen.PrimaryScreen.WorkingArea;Rect r;
-  if(!GetWindowRect(fg,out r))return false;
-  return r.left<=a.Left+2&&r.top<=a.Top+2&&r.right>=a.Right-2&&r.bottom>=a.Bottom-2;
+ // 按工作区计算矩形并集。一个区域即使被多扇窗口覆盖也只计算一次。
+ // 只使用位置、可见性与外壳窗口类型，不接触标题、文档、程序名或屏幕画面。
+ [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int DwmRect(IntPtr h,int key,out Rect r,int size);
+ [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int DwmFlag(IntPtr h,int key,out int result,int size);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder name,int max);
+ [DllImport("user32.dll")] static extern bool GetLayeredWindowAttributes(IntPtr h,out uint color,out byte alpha,out uint flags);
+ readonly StringBuilder classBuffer=new StringBuilder(128);
+ readonly System.Collections.Generic.List<Rectangle> masks=new System.Collections.Generic.List<Rectangle>();
+ readonly System.Diagnostics.Stopwatch elapsed=System.Diagnostics.Stopwatch.StartNew();
+ Rectangle cachedWork;
+ IntPtr cachedForeground;
+ long nextLayout,coveredAt;
+ int loadMode=-1;
+ double coverage;
+ bool lowMemory,unsupportedMemory;
+ const int Normal=0,Working=1,MostlyHidden=2,Hidden=3;
+ bool AppRect(IntPtr h,Rectangle area,out Rectangle box){
+  box=Rectangle.Empty;
+  if(h==Z||h==Handle||h==desktop||h==worker||h==icons||IsIconic(h)||!IsWindowVisible(h))return false;
+  int style=GetWindowLong(h,-20);
+  if((style&(0x80|0x20|0x08000000))!=0)return false;
+  if((style&0x80000)!=0){
+   uint color,flags;byte alpha;
+   if(!GetLayeredWindowAttributes(h,out color,out alpha,out flags)||(flags&1)!=0||alpha!=255)return false;
+  }
+  int cloak;
+  if(DwmFlag(h,14,out cloak,4)==0&&cloak!=0)return false;
+  Rect r;
+  if(DwmRect(h,9,out r,16)!=0&&!GetWindowRect(h,out r))return false;
+  var cut=Rectangle.Intersect(area,Rectangle.FromLTRB(r.left,r.top,r.right,r.bottom));
+  if(cut.Width<32||cut.Height<32)return false;
+  if(GetClassName(h,classBuffer,classBuffer.Capacity)==0)return false;
+  switch(classBuffer.ToString()){
+   case "WorkerW":case "Progman":case "Shell_TrayWnd":case "Shell_SecondaryTrayWnd":
+   case "#32768":case "tooltips_class32":return false;
+  }
+  box=cut;
+  return true;
+ }
+ double CoveredFraction(IntPtr fg,Rectangle area){
+  Rectangle r;
+  if(AppRect(fg,area,out r)&&r.Contains(area))return 1;
+  masks.Clear();
+  EnumWindows((h,d)=>{
+   // 图标层以下的窗口都在桌面背后。
+   if(h==icons)return false;
+   Rectangle part;
+   if(!AppRect(h,area,out part))return true;
+   masks.Add(part);return !part.Contains(area);
+  },Z);
+  return DeskArea.Fraction(area,masks);
+ }
+ int Budget(IntPtr fg,bool focus){
+  if(locked||screenOff)return Hidden;
+  if(editing)return Normal;
+  var a=Screen.PrimaryScreen.WorkingArea;long now=elapsed.ElapsedMilliseconds;
+  if(now>=nextLayout||cachedForeground!=fg||cachedWork!=a){
+   cachedForeground=fg;cachedWork=a;
+   coverage=CoveredFraction(fg,a);nextLayout=now+460;
+  }
+  return DeskArea.Mode(coverage,focus);
+ }
+ void MemoryTarget(bool low){
+  if(lowMemory==low||unsupportedMemory||going||web.CoreWebView2==null)return;
+  try{
+   web.CoreWebView2.MemoryUsageTargetLevel=low?CoreWebView2MemoryUsageTargetLevel.Low:CoreWebView2MemoryUsageTargetLevel.Normal;
+   lowMemory=low;
+  }catch(Exception ex){unsupportedMemory=true;Log("引擎内存提示不可用 "+ex.GetType().Name);}
+ }
+ void SwitchBudget(int mode){
+  bool stop=mode==Hidden;
+  if(mode!=loadMode||covered!=stop){
+   if(stop){coveredAt=elapsed.ElapsedMilliseconds;FastButtons(false);tick.Stop();Release();}
+   else MemoryTarget(false);
+   covered=stop;loadMode=mode;
+   Send(stop?"cover":mode==MostlyHidden?"sliver":mode==Working?"work":"uncover");
+  }
+  if(stop&&elapsed.ElapsedMilliseconds-coveredAt>=20000)MemoryTarget(true);
  }
  void MonitorState(){
   if(going)return;
@@ -211,21 +336,22 @@ sealed class TideWindow : Form {
     default: Send(pair.Key);break;
    }
   }
-  if(!ready||testing||editing||going)return;
+  if(!ready||testing||going)return;
+  if(editing){SwitchBudget(locked||screenOff?Hidden:Normal);return;}
   if(!IsWindow(worker)||!IsWindow(view)||!IsWindow(list)){
-   if(!Locate()){Close();return;}Mount();nextScan=0;
+   if(!Locate()){Close();return;}Mount();nextScan=nextLayout=0;
   }
-  if(Screen.PrimaryScreen.Bounds!=bounds){Mount();nextScan=0;}
+  if(Screen.PrimaryScreen.Bounds!=bounds){Mount();nextScan=nextLayout=0;}
   var fg=GetForegroundWindow();
-  bool hidden=IsCovered(fg);
-  if(covered!=hidden){covered=hidden;Send(covered?"cover":"uncover");}
-  if(!covered)RefreshIcons(work!=Screen.PrimaryScreen.WorkingArea&&work!=Rectangle.Empty);
   var focus=fg==icons||fg==desktop||fg==worker;
-  if(!focus&&(activeDesktop||(!mutedForWork&&!hidden))){Send("focuslost");mutedForWork=true;}
+  SwitchBudget(Budget(fg,focus));
+  if(covered){activeDesktop=false;mutedForWork=true;return;}
+  RefreshIcons(work!=Screen.PrimaryScreen.WorkingArea&&work!=Rectangle.Empty);
+  if(!focus&&(activeDesktop||!mutedForWork)){Send("focuslost");mutedForWork=true;}
   activeDesktop=focus;
   if(focus)mutedForWork=false;
-  if(covered){tick.Stop();Release();}
-  else if(!tick.Enabled){prevButton=(GetAsyncKeyState(1)&0x8000)!=0;tick.Start();}
+  FastButtons(focus);
+  if(!tick.Enabled){tick.Start();Input();}
  }
  // 只读取图标矩形，不读取图标名称、路径或桌面像素。查询放在后台线程，绝不阻塞鼠标轮询。
  Rectangle[] iconBounds=new Rectangle[0];
@@ -301,6 +427,7 @@ sealed class TideWindow : Form {
  }
  Point pendingPoint;
  long pendingUntil;
+ int? polledRelease;
  void Release(){
   pendingUntil=0;
   if(drag){
@@ -308,49 +435,63 @@ sealed class TideWindow : Form {
    // 在按钮之外收回按压，避免移入图标时在原位置触发一次误点。
    MouseTo(0x202,new Point(bounds.Left-2,bounds.Top-2));
   }
-  prevButton=true;
+  prevButton=(GetAsyncKeyState(1)&0x8000)!=0;
  }
- void Input(){
-  if(!ready||covered||editing||going)return;
+ bool FreePoint(Point p){
+  if(!bounds.Contains(p)||IconAt(p))return false;
+  IntPtr h=WindowFromPoint(p);
+  return h==list||h==view&&!IsWindowVisible(list);
+ }
+ void Input(bool? edge=null){
+  if(!ready||covered||editing||going||testing)return;
   Point p=Cursor.Position;
-  if(!bounds.Contains(p)||WindowFromPoint(p)!=list){Release();return;}
-  if(IconAt(p)){
-   // 指向桌面图标时不转发任何移动、按压或悬停提示，避免与资源管理器争夺光标形状。
-   if(previous.X!=-1){
+  bool down=edge??((GetAsyncKeyState(1)&0x8000)!=0);
+  // 轮询已经看见松开时，丢弃更早入队的原始按钮消息。按消息时间去重，保留真实连点。
+  if(edge.HasValue&&polledRelease.HasValue){
+   int elapsed=unchecked(GetMessageTime()-polledRelease.Value);
+   if(elapsed<0&&elapsed>-2000)return;
+   polledRelease=null;
+  }
+  if(!edge.HasValue&&prevButton&&!down)polledRelease=Environment.TickCount;
+  if(!FreePoint(p)){
+   // 移到图标、任务栏或其他程序后立刻撤销。不要把没有按下的鼠标记成按住。
+   if(previous.X!=-1||drag||pendingUntil!=0){
     Release();previous=new Point(-1,-1);
     var target=InputTarget();if(target!=Z)PostMessage(target,0x2A3,Z,Z);
    }
-   prevButton=(GetAsyncKeyState(1)&0x8000)!=0;
+   prevButton=down;
    return;
   }
-  bool down=(GetAsyncKeyState(1)&0x8000)!=0;
   if(previous!=p){previous=p;MouseTo(0x200,p);}
-  // 桌面接收焦点可能晚于按下。仅短暂保留在空白区域开始的点击，移入图标即作废。
   if(down==prevButton&&pendingUntil==0)return;
-  if(down&&!prevButton){
-   pendingPoint=p;pendingUntil=DateTime.UtcNow.Ticks+1400000L;
-  }
-  prevButton=down;
   var fg=GetForegroundWindow();
   bool focus=fg==icons||fg==desktop||fg==worker;
+  ButtonEdge(p,down,focus,DateTime.UtcNow.Ticks);
+ }
+ // 按下到松开之间，桌面可能还没有拿到焦点。原处快点在短暂等焦后只补发一次。
+ void ButtonEdge(Point p,bool down,bool focus,long now){
+  if(down&&!prevButton){
+   pendingPoint=p;pendingUntil=now+1800000L;
+  }
+  prevButton=down;
   if(pendingUntil!=0){
-   if(DateTime.UtcNow.Ticks>pendingUntil||Math.Abs(pendingPoint.X-p.X)>12||Math.Abs(pendingPoint.Y-p.Y)>12){
+   if(now>pendingUntil||Math.Abs(pendingPoint.X-p.X)>12||Math.Abs(pendingPoint.Y-p.Y)>12){
     pendingUntil=0;return;
    }
-   if(!focus){if(!down)pendingUntil=0;return;}
+   if(!focus)return;
    pendingUntil=0;
-   if(IconAt(pendingPoint)||WindowFromPoint(pendingPoint)!=list||!DesktopSpace(pendingPoint))return;
+   if(!FreePoint(pendingPoint)||!DesktopSpace(pendingPoint))return;
    drag=true;MouseTo(0x201,pendingPoint);
   }
   if(!down&&drag){
-   if(!focus){Release();prevButton=false;return;}
+   if(!focus){Release();return;}
    drag=false;MouseTo(0x202,p);
   }
  }
  async void Measure(){
   if(!ready||going||editing||testing)return;
   try{
-   tick.Stop();testing=true;covered=false;
+   MemoryTarget(false);tick.Stop();testing=true;covered=false;loadMode=-1;
    Send("focuslost");Send("uncover");
    Log("采样开始 "+await Run("JSON.stringify([tide.t,trail.key,road.state,visit.stage])"));
    await Task.Delay(17000);
@@ -361,17 +502,17 @@ sealed class TideWindow : Form {
  async void CheckTap(){
   if(!ready||going||editing||testing||!covered)return;
   try{
-   testing=true;tick.Stop();Release();Send("focuslost");
-   var setup=await Run("(()=>{if(paused||!menu.hidden||diary.visible||daily.tour||!tapVoice||opt.banter===4)return false;window._tapLevel=$('level').value;$('level').value='0';daily.startTour();return true})()");
+   MemoryTarget(false);loadMode=-1;testing=true;tick.Stop();Release();Send("focuslost");
+   var setup=await Run("(()=>{if(paused||!menu.hidden||diary.visible||daily.tour||opt.banter===4)return false;window._tapLevel=$('level').value;$('level').value='0';daily.startTour();return true})()");
    if(setup!="true"){Log("跳过点按自检");return;}
    covered=false;Send("uncover");await Task.Delay(1050);
    var hit=await Run("targetAt(1030,590)==='actor' && $('level').value==='0' && daily.tour?.index===0");
    if(hit!="true"){Log("点按自检未定位到角色");return;}
    Point p=new Point(bounds.Left+bounds.Width*1030/1672,bounds.Top+bounds.Height*590/941);
    if(IconAt(p)){Log("点按自检位置有图标");return;}
-   MouseTo(0x200,p);MouseTo(0x201,p);await Task.Delay(70);MouseTo(0x202,p);
+   MouseTo(0x200,p);MouseTo(0x201,p);await Task.Delay(32);MouseTo(0x202,p);
    await Task.Delay(490);
-   Log("静音点按自检 "+await Run("JSON.stringify([chat.shown,chat.tourDone,readBubble.player?.currentTime,readBubble.player?.volume,readBubble.enabled,talkAllowed])"));
+   Log("静音点按自检 "+await Run("JSON.stringify([chat.shown,chat.tourDone,reaction.kind,!!readBubble.player,readBubble.enabled,talkAllowed,tapVoice])"));
   }catch(Exception e){Log(e.Message);}
   finally{EndTest("if(window._tapLevel!==undefined){chat.hide();daily.endTour();$('level').value=window._tapLevel;delete window._tapLevel}");}
  }
@@ -383,8 +524,8 @@ sealed class TideWindow : Form {
  async void Inspect(bool trial){
   if(!ready||going)return;
   try{
-   if(trial){testing=true;covered=false;tick.Stop();Send("uncover");await Task.Delay(900);}
-   Log("检查 "+await Run("JSON.stringify([document.body.dataset.ready,innerWidth,innerHeight,field.width,field.height,document.hidden,!!window.coveredByWork,trail.key,road.state,visit.stage,tide.t,!!paint.background,!!readBubble.enabled,talkAllowed,paused,!!station,problem,safeUI.icons.length,safeUI.frame(),safeUI.gear,safeUI.bar,chat.position,tapVoice,opt.banter])")+" 点击层="+InputTarget()+" 图标层="+list);
+   if(trial){MemoryTarget(false);loadMode=-1;testing=true;covered=false;tick.Stop();Send("uncover");await Task.Delay(900);}
+   Log("检查 "+await Run("JSON.stringify([document.body.dataset.ready,innerWidth,innerHeight,field.width,field.height,document.hidden,!!window.coveredByWork,trail.key,road.state,visit.stage,tide.t,!!paint.background,!!readBubble.enabled,talkAllowed,paused,!!station,problem,safeUI.icons.length,safeUI.frame(),safeUI.gear,safeUI.bar,chat.position,tapVoice,opt.banter,reaction.kind,chat.shown,reaction.posed(),backgroundFps,!!wxTicker,!!raf,!!slowTimer])")+" 负载档="+loadMode+" 遮挡="+Math.Round(coverage*100,1)+"% 低内存="+lowMemory+" 点击层="+InputTarget()+" 图标层="+list);
    if(trial){
     await Run("window._oldTap=tapVoice;setTapVoice(false);window._hits=[0,0,0]; ['mousemove','pointerdown','pointerup'].forEach((s,i)=>window.addEventListener(s,()=>_hits[i]++,true));");
     Point test=new Point(bounds.Left+bounds.Width/3,bounds.Top+bounds.Height/2);
@@ -409,5 +550,38 @@ sealed class TideWindow : Form {
    }
   }catch(Exception e){Log(e.Message);}
   finally{if(trial)EndTest("if(typeof window._oldTap==='boolean'){setTapVoice(_oldTap);delete window._oldTap}");}
+ }
+}
+
+// 窗口重叠、分屏、跨屏及边缘缝隙的纯几何计算。用桌面遮挡测试.ps1 单独验证。
+static class DeskArea {
+ public static double Fraction(Rectangle screen,System.Collections.Generic.List<Rectangle> boxes){
+  if(screen.Width<=0||screen.Height<=0||boxes.Count==0)return 0;
+  var xs=new System.Collections.Generic.List<int>(boxes.Count*2);
+  foreach(Rectangle b in boxes){
+   if(b.Contains(screen))return 1;
+   if(!b.IntersectsWith(screen))continue;
+   xs.Add(Math.Max(screen.Left,b.Left));xs.Add(Math.Min(screen.Right,b.Right));
+  }
+  xs.Sort();boxes.Sort((a,b)=>a.Top.CompareTo(b.Top));
+  long covered=0;
+  for(int i=1;i<xs.Count;i++){
+   int x=xs[i-1],w=xs[i]-x,line=screen.Top;
+   if(w==0)continue;
+   foreach(Rectangle b in boxes){
+    if(b.Left>x||b.Right<=x)continue;
+    int top=Math.Max(line,b.Top),bottom=Math.Min(screen.Bottom,b.Bottom);
+    if(top>=bottom)continue;
+    covered+=(long)w*(bottom-top);line=bottom;
+    if(line>=screen.Bottom)break;
+   }
+  }
+  return covered/((double)screen.Width*screen.Height);
+ }
+ public static int Mode(double fraction,bool focus){
+  // 桌面获得焦点后立刻放开限制。仅容忍拼接边缘约 2 像素的缝隙。
+  if(focus||fraction<.04)return 0;
+  if(fraction>=.998)return 3;
+  return fraction>=.80?2:1;
  }
 }

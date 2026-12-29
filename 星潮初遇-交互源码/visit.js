@@ -50,10 +50,12 @@ const visit={
  hit(x,y){
   const q=this.local(x,y);if(!q)return '';
   const [u,v]=q;
-  if(((u-318)/192)**2+((v-781)/227)**2<1)return 'palm';
+  if(((u-318)/198)**2+((v-773)/226)**2<1)return 'palm';
+  if(((u-495)/181)**2+((v-135)/140)**2<1)return 'pat';
+  if(v>338&&v<597&&(u>145&&u<424||u>878&&u<1166))return 'pat';
   if(((u-670)/326)**2+((v-547)/283)**2<1)return v<390?'pat':'face';
   if(((u-647)/341)**2+((v-307)/263)**2<1)return 'pat';
-  if((u>114&&u<1128&&v>783)||(u>207&&u<1079&&v>390))return 'coat';
+  if(v<1254&&((u>32&&u<1223&&v>745)||(u>95&&u<1170&&v>574)||(u>207&&u<1079&&v>390)))return 'coat';
   return '';
  },
  pet(x,y){
@@ -66,15 +68,17 @@ const visit={
    if(this.pat>135&&tide.t-this.touch>1.23){this.pat=0;this.greet('pat',x,y)}
   }
  },
- greet(kind,x,y){
+ greet(kind,x,y,express=false){
   if(this.stage!=='front')return;
   const t=tide.t;
-  if(t-this.touch<.24)return;
+  if(!express&&t-this.touch<.24)return;
   this.touch=t;this.kind=kind;this.until=t+16;
+  if(!express)reaction.near='';
   const palm=kind==='palm';
   if(palm){this.palm=t;this.point=[x,y]}
   if(kind==='pat'){x=this.placement.x+186;y=this.placement.y-275}
   if(kind==='face'){x=this.placement.x+205;y=this.placement.y-66}
+  if(express)return;
   const count=palm?24:12;
   for(let n=0;n<count;n++){
    const a=TAU*n/count+.18,r=58+random()*120,h=n%4===0;
@@ -120,9 +124,10 @@ const visit={
    const x=this.goal+this.vx*43*flow+4.3*sin(age*1.08)+pounce*8;
    const y=969-603*s+16*this.vy+flow*(4*sin(age*2.1)+joy*20+hello*22);
    const a=flow*(this.vx*.054+tilt+joy*.041-hello*.069);
-   this.placement={x,y,s,a};
+   this.placement={x,y,s,a};this.wink=0;
    this.blink=Math.max(tide.blink,gate(touch/.13)*(1-gate((touch-.44)/.21)));
    this.happy=gate(touch/.14)*(1-gate((touch-.63)/1.13));
+   if(reaction.near&&touch<2.4)reaction.express(this,touch,flow);
    road.x=x;road.y=road.base=900;road.scale=1;road.carry=0;
   }else{
    const meters=1-(1-this.startH/1690)*p;
@@ -156,7 +161,8 @@ const visit={
    const p=this.placement,u=(t-this.palm)/.89;
    g.save();g.translate(p.x,p.y);g.rotate(p.a);g.scale(p.s,p.s);g.translate(-627,-627);
    g.drawImage(portrait,0,0,1254,1254);
-   window.nearEyes(g,portrait,t,this.eyeX,this.eyeY,this.blink,this.happy);
+   window.nearEyes(g,portrait,t,this.eyeX,this.eyeY,this.blink,this.happy,this.wink);
+   if(reaction.near)reaction.cheeks(g,t-this.touch);
    const pulse=.5+.5*cos(3.35*t);
    star(g,693,875,9+11*pulse,blue,pulse*.88,t*.23);
    const active=t-this.since;

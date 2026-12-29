@@ -2,7 +2,7 @@
 const poses=new Image(), emptySea=new Image();
 const road={
  on:false,x:1064,y:827,base:827,face:1,frame:4,scale:.88,wait:6,state:'stand',age:0,
- stride:0,visit:0,lastAction:0,boost:0,carry:0,cycle:0,target:null,bob:0,fish:null,
+ stride:0,lastAction:0,boost:0,carry:0,cycle:0,target:null,bob:0,fish:null,
  start(){
   if(this.on)return;
   this.on=true;this.x=cap(1030,box[0]*1672+122,(box[0]+box[2])*1672-122);
@@ -24,6 +24,7 @@ const road={
   return cap(x,lo+Math.min(122,(hi-lo)*.31),hi-Math.min(122,(hi-lo)*.31));
  },
  change(kind,len){
+  reaction.cancelPose();
   this.state=kind;this.wait=len;this.age=0;
   trail.action(kind);
   if(outing.spec[kind])outing.begin(kind);else outing.release();
@@ -37,15 +38,15 @@ const road={
   this.change(kind,span||outing.spec[kind]?.[2]||length[kind]||2);
   if(kind==='kneel')tide.ring(this.x-this.face*58,this.y,121);
  },
- hit(x,y){if(outing.active())return outing.hit(x,y);return this.on&&Math.abs(x-this.x)<110*this.scale&&y<this.y+10&&y>this.y-292*this.scale},
- tap(x,y,touched=false){
+ hit(x,y){
+  if(!this.on)return false;
+  if(reaction.posed())return reaction.hit(x,y);
+  if(outing.active())return outing.hit(x,y);
+  const u=(x-this.x)*this.face/this.scale,v=(this.y+this.bob-y)/this.scale;
+  return u>(this.frame===13?-151:-137)&&u<154&&v>-12&&v<308;
+ },
+ tap(x,y){
   this.lastAction=tide.t;
-  if(touched||this.hit(x,y)){
-   if(outing.react(x,y))return;
-   const options=['rice','bubble','kite','fish','photo','paint','stretch','sleep','tea','stars','read','letter','umbrella','snowman','bounce','hug','kneel','rest','wave'];
-   let act=options[this.visit++%options.length];if(act===this.state)act=options[this.visit++%options.length];this.play(act);
-   twinkle(this.x,this.y-193);return;
-  }
   this.go(x,y,y<615?'bounce':trail.dry?'wave':'kneel');
  },
  go(x,y,after){
@@ -61,6 +62,7 @@ const road={
   daily.tick();
   if(visit.tick(dt))return;
   if(!this.on)return;
+  if(reaction.posed()&&!this.target&&this.state!=='bounce')return;
   const t=tide.t;
   if(outing.active()){outing.tick(dt);return}
   if(opt.mode===0&&t-this.lastAction>42&&this.state==='stand'&&!trail.dry){this.leave();return}
@@ -127,6 +129,7 @@ const road={
  },
  draw(g){
   if(!this.on)return;
+  if(reaction.posed()){reaction.drawPose(g);return}
   if(outing.active()&&outing.draw(g))return;
   const n=this.frame,i=n%4,j=Math.floor(n/4);
   const X=[0,314,627,941,1254],Y=[0,311,626,930,1254];

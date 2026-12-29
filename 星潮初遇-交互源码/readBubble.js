@@ -31,7 +31,7 @@ const readBubble={
   chat.until=Math.max(chat.until,tide.t+8);
   const id=bubbleIndex[line];
   if(id===undefined){if(!auto)notice('这句仅显示文字');return}
-  const a=this.player=new Audio(atlas['say'+id]);
+  const a=this.player=new Audio(atlas[typeof id==='string'?id:'say'+id]);
   a.volume=Number($('level').value)/100;this.light(true);
   a.onended=()=>{if(this.player===a)this.stop()};
   a.onerror=()=>{if(this.player===a){this.stop();notice('当前播放器不支持这段语音')}};

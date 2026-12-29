@@ -53,7 +53,7 @@ function targetAt(x,y){
  if(visit.active){
   if(visit.stage!=='front'){
    const h=visit.height;
-   if(Math.abs(x-road.x)<h*.41&&y>visit.footY-h*1.04&&y<visit.footY+h*.04)return 'walk';
+   if(Math.abs(x-road.x)<h*.50&&y>visit.footY-h*1.04&&y<visit.footY+h*.04)return 'walk';
   }
   return '';
  }
@@ -61,7 +61,9 @@ function targetAt(x,y){
  // 原画的脸、裙摆、头发、手和双腿，不扩大到左侧桌面空白。
  const oval=(u,v,w,h)=>((x-u)/w)**2+((y-v)/h)**2<=1;
  return oval(997,181,157,157)||oval(1180,221,219,110)||oval(972,320,208,59)||
-  oval(1094,426,167,187)||oval(1100,540,272,145)||oval(992,752,56,146)||oval(1218,726,43,63)?'poster':'';
+  oval(1094,426,167,187)||oval(1100,540,272,145)||oval(992,752,56,146)||oval(1218,726,43,63)||
+  oval(1485,409,84,130)||oval(1546,293,96,77)||oval(1372,461,129,74)||oval(929,840,56,44)||
+  oval(1230,137,175,65)||oval(1430,174,74,60)||oval(876,65,54,58)?'poster':'';
 }
 function interact(e){
  if(!loaded||e.button!==0||!e.isPrimary||window.coveredByWork)return;
@@ -69,8 +71,10 @@ function interact(e){
  if(!menu.hidden){hideMenu();return}
  if(!msg.hidden)msg.hidden=true;
  if(paused||diary.visible)return;
+ wakePointer();
  const [x,y]=coords(e),kind=targetAt(x,y);
- press={id:e.pointerId,mx:e.clientX,my:e.clientY,doTap:true,x,y,kind};
+ press={id:e.pointerId,mx:e.clientX,my:e.clientY,doTap:true,x,y,kind,part:reaction.part(kind,x,y),state:road.state};
+ if(kind){needsDraw=true;schedule()}
  if(kind&&!daily.tour)holdTimer=setTimeout(()=>{
   if(press&&!document.hidden&&!window.coveredByWork&&!paused){
    press.doTap=false;lineOnce(false);
@@ -101,30 +105,9 @@ function finishTap(e){
     e.button!==0||e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight||
     Math.hypot(e.clientX-hit.mx,e.clientY-hit.my)>14)return;
  const {x,y,kind}=hit;
- if(!kind){tapGround(x,y);return}
- tide.move(x,y);
- let key=kind==='whale'?'hug':'close';
- if(daily.tour){
-  // 看她的一天仍按原进度播放，不让一次点按把演示关掉。
-  if(kind==='actor')key=road.state;
-  if(key==='rice')outing.react(x,y);
-  twinkle(x,y);
- }else if(visit.active){
-  if(visit.stage==='front'){
-   const part=kind==='walk'||kind==='whale'?'face':kind;
-   visit.greet(part,x,y);
-   if(part==='palm'||part==='pat')key=part;
-   if(kind==='whale')twinkle(x,y);
-  }else twinkle(x,y);
- }else if(!road.on){
-  tide.click(x,y);twinkle(x,y);
- }else{
-  daily.user();
-  if(kind==='whale')road.play('hug');
-  else road.tap(x,y,true);
-  key=road.state;twinkle(x,y);
- }
- chat.respond(key);
+ if(!kind){reaction.cancelPose();tapGround(x,y);return}
+ tide.move(x,y);reaction.play(hit);
+ needsDraw=true;schedule();
 }
 function hearSample(button){
  const same=audition===button;

@@ -15,8 +15,6 @@ let html=fs.readFileSync(path.join(project,'星潮初遇-互动壁纸.html'),'ut
 });
 if(!assets.meadow1920||!assets.say278||!assets.sea3840||html.includes('octet-stream'))throw Error('桌面资源缺失');
 html=html.replace('atlas=Object.create(null),voices=',()=> 'atlas='+JSON.stringify(assets)+',voices=')
- .replace('if(!raf&&!manual&&!document.hidden)','if(!raf&&!manual&&!document.hidden&&!window.coveredByWork)')
- .replace('if(manual||document.hidden)return;', 'if(manual||document.hidden||window.coveredByWork)return;')
  .replace('</body>',()=>'<script>\n'+fs.readFileSync(path.join(__dirname,'desktop.js'),'utf8')+'\n</script></body>');
 fs.writeFileSync(path.join(output,'index.html'),html);
 console.log('桌面资源',Object.keys(assets).length,'份，入口',Buffer.byteLength(html),'字节');
