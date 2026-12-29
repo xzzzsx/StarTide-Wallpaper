@@ -51,18 +51,24 @@ function fit(){
  needsDraw=true;
 }
 function draw(){
- const flow=opt.motion/100;
- const frame={box,scale,t:tide.t,flow:flow*(1+atmo.rain*.45+atmo.calm*.17),rings:tide.rings,f:tide.companion()};
+ const flow=opt.motion/100,frame=landscapeFrame();
+ if(trail.seaChanged){trail.seaChanged=false;if(!trail.dry)trail.refreshSea()}
  trail.prepare(frame);paint(frame);
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,surface.width,surface.height);
  ctx.setTransform(scale,0,0,scale,-box[0]*1672*scale,-box[1]*941*scale);
- tide.overlay(ctx,irisMap,flow);
+ tide.overlay(ctx,irisMap,flow,frame.f);
  const weather=trail.weather();
- if(!trail.inside&&weather&&weather.snow+weather.rain>.012)window.precipitation(ctx,tide.t,weather,flow,tide.cursor);
- if(visit.active)visit.draw(ctx);
- reaction.draw(ctx);
- chat.tick();
+ if(!trail.inside&&weather&&weather.snow+weather.rain>.012)window.precipitation(ctx,frame.t,weather,flow,tide.cursor);
+ if(!road.away){
+  if(visit.active)visit.draw(ctx);
+  reaction.draw(ctx);
+  trail.blend(ctx,true);
+  if(!trail.front)chat.tick();
+ }else if(tide.farewell)tide.bubbles(ctx);
  needsDraw=false;
+}
+function landscapeFrame(){
+ return {box,scale,t:tide.landscape,flow:opt.motion/100*(1+atmo.rain*.45+atmo.calm*.17),rings:tide.rings,f:road.away?null:tide.companion()};
 }
 let last=0,stamp=0,raf=0;
 // 按浏览器实际回调的节奏分频。每组取中位数，避免一次解码抖动拖慢之后的动画。
@@ -112,7 +118,7 @@ function cancelFrame(){
 }
 function stopping(){return manual||document.hidden||globalThis.coveredByWork}
 function wakePointer(){
- if(!backgroundFps||stopping()||paused)return;
+ if(road.away||!backgroundFps||stopping()||paused)return;
  boostUntil=performance.now()+2700;
  if(slowTimer){clearTimeout(slowTimer);slowTimer=0;schedule()}
 }
@@ -123,8 +129,10 @@ function schedule(){
 function frame(ms){
  raf=0;
  if(stopping())return;
- if(paused){if(needsDraw)draw();return}
- const slow=backgroundFps>0&&ms>=boostUntil;
+ if(paused){if(needsDraw||trail.fade||tide.farewell)draw();return}
+ // 桌宠外出时只画风景，不因鼠标经过或隐藏角色的动作提速。
+ const budget=road.away?backgroundFps||10:backgroundFps;
+ const slow=budget>0&&(road.away||ms>=boostUntil);
  if(slow||pacing.due(ms)){
   // 4 帧档也按真实时间推进。完全遮挡时清空时钟，返回后不补画过去的帧。
   const lapse=last?Math.max(0,Math.min(slow?.36:.12,(ms-last)/1000)):0;
@@ -132,7 +140,7 @@ function frame(ms){
   climate(lapse);tide.tick(lapse,opt.motion/100);road.tick(lapse);draw();
  }
  if(slow){
-  const fps=opt.fps===1&&road.state==='sleep'?Math.min(8,backgroundFps):backgroundFps;
+  const fps=opt.fps===1&&road.state==='sleep'?Math.min(8,budget):budget;
   const delay=1000/fps-(performance.now()-ms)-Math.min(pacing.period*.5,9);
   slowTimer=setTimeout(()=>{slowTimer=0;schedule()},Math.max(1,delay));
  }else schedule();
@@ -148,7 +156,7 @@ function toggle(){
  chat.hide();daily.readClock(true);menu.hidden=false;knob.classList.add('near');knob.setAttribute('aria-expanded','true');
 }
 function notice(text){msg.textContent=text;msg.hidden=false;clearTimeout(hideHint);hideHint=setTimeout(()=>msg.hidden=true,2100)}
-function pause(){paused=!paused;if(paused){quiet();chat.hide();readBubble.toggle(false)}$('pause').textContent=paused?'继续':'暂停';last=stamp=0;schedule()}
+function pause(){paused=!paused;if(paused){quiet();chat.hide();readBubble.toggle(false)}$('pause').textContent=paused?'继续':'暂停';window.petPauseChanged?.(paused);last=stamp=0;schedule()}
 async function fullscreen(){
  hideMenu();
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('可按 F11 切换全屏')}
@@ -174,7 +182,7 @@ for(const button of document.querySelectorAll('[data-act]'))button.onclick=()=>{
  hideMenu();
 };
 scene.addEventListener('mousemove',e=>{
- if(!loaded)return;
+ if(!loaded||road.away)return;
  const hot=safeUI.hot;
  if((hot&&Math.abs(e.clientX-hot[0])<70&&Math.abs(e.clientY-hot[1])<65)||(e.clientX>innerWidth-118&&e.clientY<105)){
   knob.classList.add('near');clearTimeout(hideAt);
@@ -182,11 +190,11 @@ scene.addEventListener('mousemove',e=>{
  }
  if(!paused){wakePointer();const [x,y]=coords(e);tide.move(x,y);tide.hover(x,y);visit.pet(x,y)}
 });
-scene.addEventListener('touchmove',e=>{if(loaded&&!paused)tide.move(...coords(e.touches[0]))},{passive:true});
+scene.addEventListener('touchmove',e=>{if(loaded&&!paused&&!road.away)tide.move(...coords(e.touches[0]))},{passive:true});
 knob.onclick=toggle;$('expand').onclick=fullscreen;$('pause').onclick=pause;
 $('reset').onclick=()=>{setTapVoice(false);readBubble.toggle(false);chat.hide();daily.endTour();daily.busyUntil=0;daily.done='';opt={...prefs};visit.reset(1.65);liveMode=-1;road.leave();updateVoice(false);settings();schedule()};
 window.addEventListener('keydown',e=>{
- if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+ if(road.away||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  if(e.key!=='Escape'&&e.target.id==='myLine')return;
  if(e.code==='KeyB'&&loaded){chat.ask();return}
  if(e.key==='Escape'){hideMenu();daily.endTour();readBubble.toggle(false);chat.hide()}
@@ -198,10 +206,20 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF')fullscreen();
 });
 document.addEventListener('visibilitychange',()=>{cancelFrame();if(loaded)schedule()});
-field.addEventListener('webglcontextlost',e=>{e.preventDefault();field.hidden=true;poster.hidden=false;manual=true});
-field.addEventListener('webglcontextrestored',()=>{paint=renderer(field,sheets);if(paint.background)paint.background(trail.background());manual=false;field.hidden=false;poster.hidden=true;schedule()});
+// 显卡上下文丢失时清掉最后一帧的角色，外出期间也不能回退到有人物的海报。
+function still(){
+ field.hidden=true;poster.hidden=road.away;
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,surface.width,surface.height);
+ if(road.away&&loaded){
+  trail.syncBack();
+  ctx.setTransform(scale,0,0,scale,-box[0]*1672*scale,-box[1]*941*scale);
+  ctx.drawImage(trail.background(),trail.offset,0,1672,941);
+ }
+}
+field.addEventListener('webglcontextlost',e=>{e.preventDefault();manual=true;cancelFrame();still()});
+field.addEventListener('webglcontextrestored',()=>{paint=renderer(field,sheets);if(paint.background)paint.background(trail.background());manual=false;field.hidden=false;poster.hidden=true;needsDraw=true;schedule()});
 let resizing;
-window.addEventListener('resize',()=>{if(loaded){fit();schedule();clearTimeout(resizing);resizing=setTimeout(refreshSize,230)}});
+window.addEventListener('resize',()=>{if(loaded){fit();if(manual)still();schedule();clearTimeout(resizing);resizing=setTimeout(refreshSize,230)}});
 const desired=()=>Math.max(innerWidth,innerHeight*16/9)*(devicePixelRatio||1)>1960?3840:1920;
 async function refreshSize(){
  const width=desired();trail.go(trail.goal);

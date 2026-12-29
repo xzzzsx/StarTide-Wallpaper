@@ -212,7 +212,7 @@ const diary=(()=>{
  }
  function close(){if(book?.open)book.close()}
  function keys(e){
-  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+  if(road.away||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
   if(e.code==='KeyJ'&&!/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)){
    if(!e.repeat)book.open?close():open();
    e.preventDefault();e.stopPropagation();return;

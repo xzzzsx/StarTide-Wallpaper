@@ -114,7 +114,7 @@ const hillside = (()=>{
 })();
 
 function breeze(g,key,t,flow){
- const left=1672*box[0],width=1672*box[2],mouse=1-gate((t-tide.cursor.time-.47)/1.7);
+ const left=1672*box[0],width=1672*box[2],mouse=1-gate((tide.t-tide.cursor.time-.47)/1.7);
  const light=1-.87*cap(atmo.rain+atmo.snow);
  g.save();
  if(key==='meadow')hillside.field(g,t,flow,left,width,light*(1-.8*atmo.night),mouse);

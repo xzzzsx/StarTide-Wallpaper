@@ -122,7 +122,7 @@ const port=(()=>{
  }
  return {
   hit(x,y){return state>0&&state!==5&&x>263&&x<794&&y<621&&y>(state===4?415:497)},
-  react(){boost=tide.t;special=state;visit++;if(state!==4)twinkle(state===1?330:615,502)},
+  react(){boost=tide.landscape;special=state;visit++;if(state!==4)twinkle(state===1?330:615,502)},
   get name(){return names[state]},
   draw(g,t,flow){
    const dt=Math.min(.12,Math.max(0,t-lastT));lastT=t;
@@ -134,7 +134,7 @@ const port=(()=>{
    const part=(key,b,amount)=>{
     if(!key||key===5||amount<.001)return;
     g.save();g.globalAlpha=amount;
-    if(key===4)window.paintPier(g,t,atmo,flow,road.on);
+    if(key===4)window.paintPier(g,t,atmo,flow,trail.openSea);
     else village(g,key,b,t,amount,extra);
     g.restore();
    };

@@ -1,14 +1,14 @@
 // 漫游的坐标为脚底接触点，重力和浅水反射单独计算。
 const poses=new Image(), emptySea=new Image();
 const road={
- on:false,x:1064,y:827,base:827,face:1,frame:4,scale:.88,wait:6,state:'stand',age:0,
+ on:false,away:false,x:1064,y:827,base:827,face:1,frame:4,scale:.88,wait:6,state:'stand',age:0,
  stride:0,lastAction:0,boost:0,carry:0,cycle:0,target:null,bob:0,fish:null,
  start(){
   if(this.on)return;
   this.on=true;this.x=cap(1030,box[0]*1672+122,(box[0]+box[2])*1672-122);
   this.y=this.base=842;this.face=1;this.frame=5;this.stride=0;this.fish=null;
   this.change('wave',1.1);this.lastAction=tide.t;this.target=null;
-  if(paint.background&&!trail.dry)paint.background(emptySea);
+  if(!trail.dry)trail.refreshSea();
   twinkle(this.x,this.base-110);
  },
  leave(){
@@ -16,7 +16,7 @@ const road={
   outing.release();
   this.on=false;daily.next=tide.t+24;daily.observe('home');this.target=null;this.fish=null;
   trail.held=0;trail.nextPlace=null;trail.go('sea');
-  if(paint.background&&!trail.dry)paint.background(poster);
+  if(!trail.dry)trail.refreshSea();
   twinkle(1012,312);tide.footAt=tide.t+.24;
  },
  inBounds(x){
@@ -59,6 +59,7 @@ const road={
   this.change(air?'fly':'run',period);this.step=0;
  },
  tick(dt){
+  if(this.away)return;
   daily.tick();
   if(visit.tick(dt))return;
   if(!this.on)return;
@@ -119,7 +120,7 @@ const road={
     }else this.change('stand',1.1+random()*2.6);
    }
   }
-  this.x=this.inBounds(this.x);
+  if(!this.target?.fromEdge)this.x=this.inBounds(this.x);
   this.scale=cap(.64+(this.base-658)/760,.64,.954);
   const xAim=cap(this.x-this.face*(161+24*sin(t)),83,1584);
   const yAim=Math.max(85,this.y-this.scale*312+22*sin(2.19*t));

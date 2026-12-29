@@ -102,13 +102,13 @@ const chat={
   return this.pick(atmo.snow>.15?'snow':atmo.rain>.12?'rain':r<.68?day:'ambient');
  },
  ask(signature=false){
-  if(!loaded||opt.banter===4)return;
+  if(road.away||!loaded||opt.banter===4)return;
   hideMenu();if(paused)pause();
   if(!$('talk').hidden)quiet();
   this.show(signature?chatter.meme[this.meme++%chatter.meme.length]:this.phrase(true));
  },
  show(pair,span=6.8,tapped=false){
-  if(opt.banter===4||!pair)return;
+  if(road.away||opt.banter===4||!pair)return;
   readBubble.stop();this.pair=pair;this.first=false;this.shown=true;this.replied=false;this.position='';this.tapped=tapped;
   this.history.push(pair[0]);if(this.history.length>24)this.history.shift();
   $('speechText').textContent=pair[0];this.el.classList.remove('reply');this.el.hidden=false;

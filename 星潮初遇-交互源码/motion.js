@@ -1,6 +1,8 @@
 // 时间以秒为单位，按临界阻尼处理视线与游动的惯性。
 class Tide {
  constructor(){
+  // 风景一直按可见时间推进。她出门后暂停角色时钟，包括近景、作息和预览。
+  this.landscape=0;
   this.leadX=this.leadY=0;this.lastHeart=-10;
   this.t=0;this.cursor={x:708,y:250,time:-60};this.f={x:702,y:244,vx:0,vy:0,a:0,s:1,light:0,joints:[0,0,0,0]};
   this.eyes={x:0,y:0,vx:0,vy:0};this.rings=[];this.dots=[];this.comets=[];
@@ -79,6 +81,8 @@ class Tide {
   }
  }
  tick(dt,flow){
+  this.landscape+=dt;
+  if(road.away)return;
   this.t+=dt;this.follow(dt,flow);const {t,cursor:p,f,eyes:e}=this;
   const active=1-gate((t-p.time-2)/2), dx=p.x-702,dy=p.y-245;
   const cheer=t-this.happyAt;
@@ -116,12 +120,36 @@ class Tide {
   this.dots=this.dots.filter(o=>t-o.t<o.life);
   this.comets=this.comets.filter(o=>t-o.start<1.5);
  }
- overlay(g,img,flow){
-  const {t,f,eyes:e}=this;
-  if(trail.dry)placeFX.draw(g,t,flow);
-  else{sky(g,t,this.companion(),flow);port.draw(g,t,flow)}
+ // 外出后角色时钟暂停，只有这一小串气泡沿离开的方向飘散，不触发互动和语音。
+ depart(edge){
+  const left=box[0]*1672,w=box[2]*1672,near=visit.stage==='front',k=opt.motion/100;
+  const x=cap(near?visit.placement?.x??visit.goal:road.on?road.x:1030,left+.08*w,left+.92*w);
+  const y=near?465:road.on?road.y-(road.state==='sleep'?86:166)*road.scale:345;
+  const side=edge||(x<left+w/2?-1:1),end=left+w*(side===1?.97:.03);
+  const dx=cap(end-x,-600,600)*(.38+.44*k),t=performance.now()/1000;
+  this.farewell=Array.from({length:Math.round(5+5*k)},(_,i)=>{
+   const v=(i*.618)%1;
+   return {x:x+side*i*5,y:y+24*cos(i*2.7),type:i%3===1?'star':'drop',c:i%2?ivory:blue,
+    r:(5+6*v)*(.58+.48*k),life:.78+v*.26,t:t+i*.027,
+    vx:dx*(.53+.48*v),vy:-(104+92*v)*k,g:45*k,drift:side*(16+13*v)};
+  });
+ }
+ bubbles(g){
+  const t=performance.now()/1000;
+  if(paused||t-this.farewell[0].t>1.34){this.farewell=null;return}
+  for(const o of this.farewell)fleck(g,o,t);
+ }
+ scenery(g,flow,f){
+  const {landscape}=this;
+  if(trail.dry)placeFX.draw(g,landscape,flow);
+  else{sky(g,landscape,f,flow);port.draw(g,landscape,flow)}
+ }
+ overlay(g,img,flow,f){
+  const {t,eyes:e}=this;
+  this.scenery(g,flow,f);
+  if(road.away)return;
   if(trail.wet)for(const o of this.rings)wave(g,t,o);
-  trail.blend(g,t);
+  trail.blend(g);
   for(const o of this.comets){
    const p=(t-o.start)/1.5;
    meteor(g,o.x+(1-p)*194,o.y-(1-p)*80,sin(p*PI),116);

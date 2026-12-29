@@ -28,6 +28,7 @@
   const rain = [group(160,.10,false),group(123,.52,false),group(58,1,false)];
   // 按画面近远关系保留脸、掌心和发带前的净空。
   function protectedArea(x,y) {
+    if(road.away)return false;
     if(visit.active&&visit.stage==='front')return !!visit.hit(x,y);
     if(road.on)return road.hit(x,y);
     return (x>857 && x<1110 && y>77 && y<306 && ((x-983)/133)**2+((y-197)/113)**2<1) ||
@@ -35,6 +36,7 @@
   }
   function openWater(x,y) {
     if(!trail.wet)return false;
+    if(road.away)return y>622&&y<947;
     if(road.on)return y>622&&y<947&&!road.hit(x,y);
     return y>622 && y<947 && !(x>805 && x<1380 && y<698) &&
       !(x>896 && x<1054 && y<884) && !(x>1137 && x<1269 && y<791);
@@ -168,7 +170,7 @@
     if(s<.001 && r<.001)return;
     clock+=dt;
     const w=Math.max(-1,Math.min(1,atmo.wind||0));
-    const awake=pointer?cap(1-(t-pointer.time)*1.9):0;
+    const awake=pointer?cap(1-(tide.t-pointer.time)*1.9):0;
     g.save();
     const base=g.globalAlpha;
     g.lineCap='round';
@@ -176,7 +178,7 @@
       if(r>.001)showers(g,rain[i],i,r,storm,w,dt,base);
       if(s>.001)powder(g,snow[i],i,s,w,dt,flow,base,pointer,awake);
     }
-    if(s>.001&&!road.on)settle(g,s,base,w);
+    if(s>.001&&!trail.openSea)settle(g,s,base,w);
     g.restore();
   };
 })();

@@ -46,6 +46,7 @@ function setTapVoice(on){
 }
 // 以按下时的角色为准。即使她在走动，也不把一次点按当成点了身后的地面。
 function targetAt(x,y){
+ if(road.away)return '';
  const close=visit.hit(x,y);
  if(close)return close;
  const f=tide.companion();
@@ -66,7 +67,7 @@ function targetAt(x,y){
   oval(1230,137,175,65)||oval(1430,174,74,60)||oval(876,65,54,58)?'poster':'';
 }
 function interact(e){
- if(!loaded||e.button!==0||!e.isPrimary||window.coveredByWork)return;
+ if(!loaded||road.away||e.button!==0||!e.isPrimary||window.coveredByWork)return;
  cancelHold();
  if(!menu.hidden){hideMenu();return}
  if(!msg.hidden)msg.hidden=true;
@@ -101,7 +102,7 @@ function finishTap(e){
  const hit=press;
  if(!hit||hit.id!==e.pointerId)return;
  cancelHold();
- if(!hit.doTap||paused||document.hidden||window.coveredByWork||diary.visible||!menu.hidden||
+ if(!hit.doTap||road.away||paused||document.hidden||window.coveredByWork||diary.visible||!menu.hidden||
     e.button!==0||e.clientX<0||e.clientY<0||e.clientX>=innerWidth||e.clientY>=innerHeight||
     Math.hypot(e.clientX-hit.mx,e.clientY-hit.my)>14)return;
  const {x,y,kind}=hit;

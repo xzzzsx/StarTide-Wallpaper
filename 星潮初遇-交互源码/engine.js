@@ -86,14 +86,15 @@ function renderer(canvas,layers){
   gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.useProgram(ocean.p);
   gl.uniform4f(ocean.bounds,box[0]-trail.offset/1672,box[1],box[2],box[3]);gl.uniform1f(ocean.t,t);gl.uniform1f(ocean.wind,flow);
   const a=atmo;
-  gl.uniform1f(ocean.roam,road.on?1:0);gl.uniform4fv(ocean.place,trail.shade());
+  gl.uniform1f(ocean.roam,trail.openSea?1:0);gl.uniform4fv(ocean.place,trail.shade());
   gl.uniform4f(ocean.phase,a.day,a.night,a.sunset,a.morning);
   gl.uniform4f(ocean.weather,a.cloud,a.fog,a.rain,a.snow);
   const lightning=a.storm*.085*Math.pow(Math.max(0,Math.cos(t*.56)),270);
   gl.uniform4f(ocean.orbit,a.sx,a.sy,lightning,0);
   const n=Math.min(rings.length,8);gl.uniform1i(ocean.count,n);
-  for(let i=0;i<n;i++){const o=rings[i];r.set([o.x,o.y,t-o.start,o.radius],i*4)}
+  for(let i=0;i<n;i++){const o=rings[i];r.set([o.x,o.y,tide.t-o.start,o.radius],i*4)}
   gl.uniform4fv(ocean.rings,r);gl.drawArrays(gl.TRIANGLES,0,3);
+  if(!f||f.s<=0)return;
   gl.enable(gl.BLEND);gl.bindVertexArray(rig);gl.useProgram(fish.p);
   gl.uniform4fv(fish.bounds,box);gl.uniform4f(fish.pivot,f.x,f.y,f.a,f.s);
   gl.uniform4fv(fish.flex,f.joints);gl.uniform1f(fish.light,f.light);
@@ -117,7 +118,7 @@ function flat(canvas,layers){
    }
    g.globalAlpha=1;
   }
-  if(f.s<=0)return;
+  if(!f||f.s<=0)return;
   g.translate(f.x,f.y);g.rotate(f.a);g.scale(f.s,f.s);g.drawImage(layers.whale,-142,-112,220,190);
  }
 }

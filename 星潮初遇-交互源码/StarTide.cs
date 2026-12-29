@@ -38,7 +38,7 @@ sealed class TideWindow : Form {
  static readonly string root=AppDomain.CurrentDomain.BaseDirectory, profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"StarTideWall");
  const string origin="https://stardew-wall.example/";
  static readonly string logPath=Path.Combine(profile,"运行记录.txt");
- static readonly string[] actions={"exit","mute","reload","edit","pause","test","tapcheck","inspect","measure","near","tour","ask"};
+ static readonly string[] actions={"exit","mute","reload","edit","pause","test","tapcheck","inspect","measure","near","tour","ask","pet","link","solo","home","start"};
  static void Log(string s){try{File.AppendAllText(logPath,DateTime.Now.ToString("MM-dd HH:mm:ss.fff ")+s+Environment.NewLine);}catch{}}
  [STAThread] static void Main(string[] args){
   SetProcessDpiAwarenessContext(new IntPtr(-4));
@@ -47,22 +47,58 @@ sealed class TideWindow : Form {
   using(var m=new System.Threading.Mutex(true,@"Local\StarTideWall-2a180c64",out mine)){
    string arg=args.Length>0?args[0].TrimStart('-','/').ToLowerInvariant():"start";
    if(!mine){
-    if(arg=="start")return;
     if(Array.IndexOf(actions,arg)>=0)try{using(var e=System.Threading.EventWaitHandle.OpenExisting(@"Local\StarTideWall-2a180c64-"+arg))e.Set();}catch{}
     return;
    }
-   if(arg!="start"&&arg!="test"&&arg!="edit")return;
+   if(arg!="start"&&arg!="test"&&arg!="edit"&&arg!="pet"&&arg!="link"&&arg!="solo")return;
    Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
    try{
     if(File.Exists(logPath)&&new FileInfo(logPath).Length>200000)File.WriteAllText(logPath,"");
     Application.ThreadException+=(s,e)=>Log(e.Exception.ToString());
     using(var mascot=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath))
-    using(var wall=new TideWindow()){
-     if(mascot!=null)wall.Icon=mascot;
-     wall.openOptions=arg=="edit";wall.Launch(arg=="test");Application.Run(new ApplicationContext(wall));
+    while(arg!=null){
+     if(arg=="pet"||arg=="solo"){arg=Solo(mascot);continue;}
+     using(var wall=new TideWindow()){
+      if(mascot!=null)wall.Icon=mascot;
+      wall.openOptions=arg=="edit";wall.Launch(arg=="test",arg=="link");
+      using(var context=new ApplicationContext(wall))Application.Run(context);
+      arg=wall.nextSession;
+     }
     }
    }catch(Exception e){Log(e.ToString());}
   }
+ }
+ // 独立模式不建壁纸窗口，也不初始化浏览器或天气。两种入口共用同一互斥锁。
+ static string Solo(Icon icon){
+  string next=null;
+  var hub=new System.Collections.Generic.Dictionary<string,System.Threading.EventWaitHandle>();
+  try{
+   foreach(string k in actions)hub[k]=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\StarTideWall-2a180c64-"+k);
+   using(var pet=new DeskPet(root,profile,true,s=>hub[s].Set()))
+   using(var pulse=new Timer{Interval=175})
+   using(var menu=new ContextMenuStrip())
+   using(var notify=new NotifyIcon{Icon=icon,Text="星潮初遇 · 窗边鲸鲸"}){
+    pet.AddMenu(menu);
+    menu.Items.Add(new ToolStripSeparator());
+    menu.Items.Add("退出桌宠",null,(s,e)=>hub["exit"].Set());
+    notify.ContextMenuStrip=menu;notify.DoubleClick+=(s,e)=>pet.Summon();notify.Visible=true;
+    pulse.Tick+=(s,e)=>{
+     foreach(var pair in hub)if(pair.Value.WaitOne(0)){
+      switch(pair.Key){
+       case "exit":case "link":case "start":case "edit":
+        next=pair.Key=="exit"?null:pair.Key=="start"?"link":pair.Key;
+        pulse.Stop();notify.Visible=false;Application.ExitThread();return;
+       case "pet":case "solo":pet.Summon();break;
+       case "pause":pet.Pause(!pet.Paused);break;
+       case "inspect":Log(pet.Diagnostic());break;
+      }
+     }
+     pet.Poll(false,false);
+    };
+    Log("启动独立桌宠");pulse.Start();Application.Run();
+   }
+  }finally{foreach(var ev in hub.Values)ev.Dispose();}
+  return next;
  }
  static IntPtr Child(IntPtr parent,string name){return FindWindowEx(parent,Z,name,null);}
  IntPtr desktop,worker,icons,view,list,mouse;
@@ -160,7 +196,26 @@ sealed class TideWindow : Form {
   SetWindowPos(Handle,(!editing&&raised)?view:Z,p.X,p.Y,bounds.Width,bounds.Height,0x50);
   Log("挂载 "+(editing?"设置":"桌面")+" parent="+GetParent(Handle)+" icons="+icons+" view="+view+" child="+Handle+" "+bounds);
  }
- public void Launch(bool test){
+ DeskPet pet;
+ bool sentAway;
+ string nextSession;
+ void PetTransfer(){
+  bool away=pet!=null&&pet.Away;
+  if(ready&&away!=sentAway){
+   sentAway=away;
+   if(pet!=null)Send("petrim:"+pet.Rim);
+   Send(away?"petout":"pethome");
+  }
+ }
+ void Home(double seconds){
+  if(pet!=null)pet.HoldHome(seconds);
+  PetTransfer();
+ }
+ void WallAction(string id){
+  if(id=="ask"||id=="near"||id=="tour")Home(id=="tour"?84:15);
+  Send(id);
+ }
+ public void Launch(bool test,bool forceLink){
   testing=test;Log("开始运行");
   // 登录时桌面图标层可能稍后才创建。就绪即继续，避免长时间占用登录过程。
   var wait=System.Diagnostics.Stopwatch.StartNew();
@@ -171,10 +226,15 @@ sealed class TideWindow : Form {
   bounds=Screen.PrimaryScreen.Bounds;Size=bounds.Size;
   Mount();Show();WatchDisplay();
   var menu=new ContextMenuStrip();
+  if(!testing)try{
+   pet=new DeskPet(root,profile,false,s=>signals[s].Set());
+   if(forceLink)pet.SetMode(0);
+   pet.AddMenu(menu);menu.Items.Add(new ToolStripSeparator());
+  }catch(Exception ex){Log("暂时只启用壁纸 "+ex.Message);}
   menu.Items.Add("星潮初遇  ·  壁纸设置",null,(s,e)=>Edit());
-  menu.Items.Add("来我面前",null,(s,e)=>Send("near"));
-  menu.Items.Add("冒个泡",null,(s,e)=>Send("ask"));
-  menu.Items.Add("看她的一天 / 结束预览",null,(s,e)=>Send("tour"));
+  menu.Items.Add("来我面前",null,(s,e)=>WallAction("near"));
+  menu.Items.Add("冒个泡",null,(s,e)=>WallAction("ask"));
+  menu.Items.Add("看她的一天 / 结束预览",null,(s,e)=>WallAction("tour"));
   menu.Items.Add(new ToolStripSeparator());
   menu.Items.Add("暂停 / 继续",null,(s,e)=>Send("pause"));
   menu.Items.Add("立即静音",null,(s,e)=>Send("mute"));
@@ -209,10 +269,11 @@ sealed class TideWindow : Form {
     string msg=e.TryGetWebMessageAsString();
     if(msg=="ready"){
      Log("网页已就绪 "+web.ClientSize+" 引擎 "+env.BrowserVersionString);
-     ready=true;covered=false;loadMode=-1;nextLayout=0;previous=new Point(-1,-1);mouse=Z;
+     ready=true;sentAway=false;covered=false;loadMode=-1;nextLayout=0;previous=new Point(-1,-1);mouse=Z;
      sentLayout=null;nextScan=0;if(testing||openOptions)RefreshIcons(true);
      if(testing)Inspect(true);else if(openOptions){openOptions=false;BeginInvoke(new Action(Edit));}else MonitorState();
     }else if(msg=="failed")Fail("动画载入失败");
+    else if(msg=="petpause"||msg=="petresume"){if(pet!=null)pet.Pause(msg=="petpause");PetTransfer();}
     else if(msg=="icons"&&(!covered||testing))RefreshIcons();
     else if(msg=="edit")BeginInvoke(new Action(Edit));
     else if(msg=="done")BeginInvoke(new Action(Back));
@@ -225,6 +286,7 @@ sealed class TideWindow : Form {
  void Clean(){
   if(going)return;going=true;ready=false;
   UnwatchDisplay();FastButtons(false);tick.Stop();status.Stop();tray.Visible=false;tray.Dispose();
+  if(pet!=null)pet.Dispose();
   foreach(var ev in signals.Values)ev.Dispose();
   if(dialog!=null)dialog.Dispose();Log("已退出");
  }
@@ -233,7 +295,7 @@ sealed class TideWindow : Form {
  void Edit(){
   if(!ready||going||testing)return;
   if(editing){dialog.Activate();Send("edit");return;}
-  mutedForWork=false;
+  Home(.7);mutedForWork=false;
   editing=true;FastButtons(false);tick.Stop();Release();SwitchBudget(locked||screenOff?Hidden:Normal);
   dialog=new Form{Text="星潮初遇 · 调整壁纸",FormBorderStyle=FormBorderStyle.None,StartPosition=FormStartPosition.Manual,Bounds=bounds,ShowInTaskbar=true,BackColor=BackColor,Icon=tray.Icon};
   dialog.FormClosing+=(s,e)=>{if(editing&&e.CloseReason==CloseReason.UserClosing&&!going){e.Cancel=true;BeginInvoke(new Action(Back));}};
@@ -329,11 +391,16 @@ sealed class TideWindow : Form {
     case "exit": Close();return;
     case "reload": Reload();return;
     case "edit": Edit();return;
-    case "inspect": Inspect(false);return;
+    case "start":break;
+    case "solo":nextSession="solo";Close();return;
+    case "link":if(pet!=null)pet.SetMode(0);break;
+    case "home":if(pet!=null)pet.SetMode(2);break;
+    case "pet":if(editing)Back();if(pet!=null)pet.Summon();break;
+    case "inspect":if(pet!=null)Log(pet.Diagnostic());Inspect(false);return;
     case "measure": Measure();return;
     case "test": Inspect(true);return;
     case "tapcheck": CheckTap();return;
-    default: Send(pair.Key);break;
+    default: WallAction(pair.Key);break;
    }
   }
   if(!ready||testing||going)return;
@@ -344,8 +411,13 @@ sealed class TideWindow : Form {
   if(Screen.PrimaryScreen.Bounds!=bounds){Mount();nextScan=nextLayout=0;}
   var fg=GetForegroundWindow();
   var focus=fg==icons||fg==desktop||fg==worker;
+  if(pet!=null){
+   try{pet.Poll(focus,locked||screenOff);}
+   catch(Exception ex){Log("暂停桌宠 "+ex.Message);pet.Pause(true);}
+  }
   SwitchBudget(Budget(fg,focus));
-  if(covered){activeDesktop=false;mutedForWork=true;return;}
+  PetTransfer();
+  if(covered||sentAway){FastButtons(false);if(tick.Enabled){tick.Stop();Release();}activeDesktop=false;mutedForWork=true;return;}
   RefreshIcons(work!=Screen.PrimaryScreen.WorkingArea&&work!=Rectangle.Empty);
   if(!focus&&(activeDesktop||!mutedForWork)){Send("focuslost");mutedForWork=true;}
   activeDesktop=focus;
@@ -524,6 +596,7 @@ sealed class TideWindow : Form {
  async void Inspect(bool trial){
   if(!ready||going)return;
   try{
+   if(!trial)Log("壁纸人物外出="+await Run("road.away===true"));
    if(trial){MemoryTarget(false);loadMode=-1;testing=true;covered=false;tick.Stop();Send("uncover");await Task.Delay(900);}
    Log("检查 "+await Run("JSON.stringify([document.body.dataset.ready,innerWidth,innerHeight,field.width,field.height,document.hidden,!!window.coveredByWork,trail.key,road.state,visit.stage,tide.t,!!paint.background,!!readBubble.enabled,talkAllowed,paused,!!station,problem,safeUI.icons.length,safeUI.frame(),safeUI.gear,safeUI.bar,chat.position,tapVoice,opt.banter,reaction.kind,chat.shown,reaction.posed(),backgroundFps,!!wxTicker,!!raf,!!slowTimer])")+" 负载档="+loadMode+" 遮挡="+Math.Round(coverage*100,1)+"% 低内存="+lowMemory+" 点击层="+InputTarget()+" 图标层="+list);
    if(trial){

@@ -17,14 +17,18 @@ const trail={
   return gate((rem-20)/635)*(box[0]*1672-start);
  },
  get photo(){return this.item||poster},
- background(){return this.item||(road.on?emptySea:poster)},
+ get openSea(){return road.on||road.away},
+ background(){return this.item||(this.openSea?emptySea:poster)},
+ refreshSea(){
+  paint.background?.(this.background());this.syncBack();
+ },
  syncBack(){
   const b=$('back'),s=innerWidth>parseFloat(surface.style.width)+1;
   b.style.display=s?'block':'none';
   if(!s){if(b.hasAttribute('src'))b.removeAttribute('src');return}
-  const tag=this.dry?this.key:'sea'+desired();
+  const tag=this.dry?this.key:(this.openSea?'open':'sea')+desired();
   if(b.dataset.tag!==tag||!b.hasAttribute('src')){
-   b.src=this.dry?atlas[this.key+256]:poster.src;b.dataset.tag=tag;
+   b.src=this.dry?atlas[this.key+256]:this.background().src;b.dataset.tag=tag;
   }
  },
  // 真正使用的图片只在此处解码。转场期间复用一张不超过 1280 像素的截帧。
@@ -56,32 +60,42 @@ const trail={
    this.tag='';this.goal=this.key;notice('地点载入失败，保留原来的风景');
   });
  },
+ // 只截取风景和环境光。小鲸、人物、影子和道具始终只画当前一份。
+ capture(frame,front=false){
+  const c=document.createElement('canvas');
+  c.width=Math.min(field.width,backgroundFps||opt.fps===1?896:1280);
+  c.height=Math.max(1,Math.round(c.width*field.height/field.width));
+  const g=c.getContext('2d',{alpha:false});
+  paint({...frame,f:null});
+  g.drawImage(field,0,0,c.width,c.height);
+  const r=scale*c.width/field.width;
+  g.save();g.setTransform(r,0,0,r,-box[0]*1672*r,-box[1]*941*r);
+  tide.scenery(g,opt.motion/100,null);
+  g.restore();
+  // 连选地点时从当前可见的混合画面接续，合成后马上释放旧图。
+  if(this.fade){this.blend(g,this.front);this.release()}
+  this.fade=c;this.front=front;this.since=performance.now();
+  this.duration=(front?560:1060)*(.8+.2*opt.motion/100)+(backgroundFps===4?180:0);
+ },
  prepare(frame){
   if(!this.pending)return;
   const {key,img,width}=this.pending;this.pending=null;
   const changed=this.key!==key;
-  if(changed&&tide.t>.22&&!paused){
-   const c=this.fade||(this.fade=document.createElement('canvas'));
-   c.width=Math.min(field.width,1280);c.height=Math.max(1,Math.round(c.width*field.height/field.width));
-   const g=c.getContext('2d',{alpha:false});
-   paint({...frame,f:{...frame.f,s:0}});
-   g.drawImage(field,0,0,c.width,c.height);
-   g.save();const r=scale*c.width/field.width;g.setTransform(r,0,0,r,-box[0]*1672*r,-box[1]*941*r);
-   if(!this.dry)port.draw(g,tide.t,frame.flow);
-   g.restore();this.since=tide.t;
+  if(changed&&tide.t>.22&&!paused&&!road.away&&opt.motion>0&&(this.dry||this.openSea)){
+   this.capture(frame,this.front===true);
   }else this.release();
   this.item?.close?.();this.item=img;this.key=key;this.width=width;
   if(changed){this.sinceVisit=tide.t;tide.rings.length=0}
   paint.background?.(this.background());this.syncBack();
   $('shoreText').textContent=this.title;daily.status();this.mark();
  },
- release(){if(this.fade){this.fade.width=this.fade.height=1;this.fade=null}},
- blend(g,t){
-  if(!this.fade)return;
-  const k=gate((t-this.since)/.78);
-  if(k>=1){this.release();return}
+ release(){if(this.fade){this.fade.width=this.fade.height=1;this.fade=null;this.front=false}},
+ blend(g,front=false){
+  if(!this.fade||front!==this.front)return;
+  const k=gate((performance.now()-this.since)/this.duration);
+  if(paused||k>=1){this.release();return}
   g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1-k;
-  g.drawImage(this.fade,0,0,surface.width,surface.height);g.restore();
+  g.drawImage(this.fade,0,0,g.canvas.width,g.canvas.height);g.restore();
  },
  // 在城镇和田野生活时，室内与室外使用不同的天气和落脚方式。
  weather(){

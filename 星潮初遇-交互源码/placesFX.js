@@ -98,7 +98,7 @@ const placeFX=(()=>{
   if(key==='post'&&x>304&&x<424&&y>420&&y<708){daily.user();road.play('letter');twinkle(380+trail.offset,510);return true}
   if(key==='grove'&&x>204&&x<328&&y>287&&y<497){daily.user();trail.plan('grove','read');return true}
   if(key==='lane'&&lamps.some(([a,b,w])=>Math.hypot(a-x,b-y)<w*.55)){
-   lit=tide.t;twinkle(x+trail.offset,y);return true;
+    lit=tide.landscape;twinkle(x+trail.offset,y);return true;
   }
   if(key==='sunroom'&&Math.hypot(x-1162,y-274)<42){twinkle(1162,274);twinkle(1014,704);return true}
   return false;
