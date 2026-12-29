@@ -1,37 +1,77 @@
 const $=id=>document.getElementById(id);
 const scene=$('scene'),menu=$('menu'),knob=$('knob'),msg=$('msg'),poster=$('poster');
 const field=$('ocean'),surface=$('spark'),ctx=surface.getContext('2d');
-const prefs={side:0,shade:31,dim:7,motion:87,fps:0,weather:1,phase:0,mode:0,coast:0,routine:0,banter:0,trips:0}, saved='tide-glow-3';
+const prefs={side:0,shade:31,dim:7,motion:87,fps:0,quality:0,weather:1,phase:0,mode:0,coast:0,routine:0,banter:0,trips:0}, saved='tide-glow-3';
 let opt={...prefs},needsDraw=true,paused=false,manual=false,loaded=false;
 try{const flags=JSON.parse(localStorage.getItem(saved)||'{}');for(let key in prefs)if(Number.isFinite(flags[key]))opt[key]=flags[key]}catch{}
-function settings(write=true){
+// 保持旧版帧率值和存档键不变。显示参数独立切换，保留当前动作、预览和作息进度。
+const qualityNames=['均衡','节能','精致','超清'],rateNames=['自动帧率','12 帧','30 帧','约 60 帧','24 帧','48 帧'];
+let appliedQuality=-1;
+function describeQuality(){
+ const q=opt.quality,fps=opt.fps;
+ $('qualitySummary').textContent=qualityNames[q]+' · '+rateNames[fps];
+ $('qualityHint').textContent=[
+  '跟随屏幕分辨率，保留轻量光影，适合长时间使用。',
+  '降低背景分辨率，关闭增强光影，保留清晰的人物画布。',
+  '使用 4K 场景素材、高清动作与完整光影，内存占用较高。',
+  '在精致档基础上提高渲染分辨率，最高 4K。显卡与内存开销较高。'
+ ][q];
+ $('fpsHint').textContent=[
+  '跑跳和换景时提速，熟睡时降帧。',
+  '减少绘制次数，熟睡时降到 8 帧。',
+  '适合日常使用，兼顾流畅度与功耗。',
+  '持续高帧率，耗电较多。实际帧率受屏幕刷新率和显卡性能影响。',
+  '适合安静场景，快速移动时流畅度较低。',
+  '适合跑跳和互动，耗电高于 30 帧。'
+ ][fps];
+}
+function settings(write=true,displayOnly=false){
+ if(!Object.hasOwn(qualityNames,opt.quality))opt.quality=prefs.quality;
+ if(!Object.hasOwn(rateNames,opt.fps))opt.fps=prefs.fps;
+ describeQuality();
  const a=opt.shade/100,color='rgba(9,22,53,',side=dir=>'linear-gradient(to '+dir+', '+color+a+') 0%, '+color+(a*.91)+') 12%, '+color+(a*.57)+') 23%, '+color+'0) 41%)';
  const layer=[side('right'),side('left'),side('right')+','+side('left'),'linear-gradient('+color+a+'),'+color+a+'))'];
  $('tint').style.background=layer[opt.side]+', rgba(6,15,38,'+opt.dim/100+')';
  for(const key in prefs)$(key).value=opt[key];
  $('tone').value=opt.dim+'%';$('dark').value=opt.shade+'%';$('amount').value=opt.motion+'%';
  if(write)try{localStorage.setItem(saved,JSON.stringify(opt))}catch{}
- if(loaded){chat.setMode();updateReadout();updateStation();if(paused)climate(0,true);modeSync();daily.readClock(true);
+ if(loaded&&opt.quality!==appliedQuality){
+  fit();if(manual)still();clearTimeout(resizing);refreshSize();
+ }
+ if(loaded&&!displayOnly){chat.setMode();updateReadout();updateStation();if(paused)climate(0,true);modeSync();daily.readClock(true);
   if(trail.option!==opt.trips){
    trail.option=opt.trips;trail.held=0;trail.nextPlace=null;
    if(opt.trips===2||!road.on)trail.go('sea');
    else if(trail.place(road.state))trail.action(road.state);else trail.welcome();
   }
-  trail.mark();schedule()}
- needsDraw=true;
+  trail.mark()}
+ needsDraw=true;if(loaded)schedule();
 }
-for(const key in prefs)$(key).oninput=()=>{daily.endTour();if(key==='mode'||key==='routine')daily.busyUntil=0;opt[key]=Number($(key).value);settings()};
-window.livelyPropertyListener=(key,value)=>{if(Object.hasOwn(prefs,key)){opt[key]=Number(value);settings(false)}};
+for(const key in prefs)$(key).oninput=()=>{
+ const displayOnly=key==='quality'||key==='fps';
+ if(!displayOnly)daily.endTour();
+ if(key==='mode'||key==='routine')daily.busyUntil=0;
+ opt[key]=Number($(key).value);settings(true,displayOnly);
+};
+window.livelyPropertyListener=(key,value)=>{if(Object.hasOwn(prefs,key)){opt[key]=Number(value);settings(false,key==='quality'||key==='fps')}};
 settings(false);
 let box,scale=1,paint;
 const sheets={bg:poster,whale:new Image(),land:new Image()},irisMap=new Image();
 const tide=new Tide();
 function fit(){
- const w=Math.min(innerWidth,innerHeight*1672/941+2),h=innerHeight;
- const d=Math.min(devicePixelRatio||1,Math.sqrt(8294400/(w*h)));
+ const w=Math.max(1,Math.min(innerWidth,innerHeight*1672/941+2)),h=Math.max(1,innerHeight);
+ const d=Math.min((devicePixelRatio||1)*(opt.quality===3?1.5:1),3840/w,2160/h);
+ // 背景使用独立的物理像素密度。画面坐标、点按与图标避让仍由前景换算。
+ const low=opt.quality===1?Math.min(d*.75,1440/w,810/h):d;
  for(const c of [field,surface]){
-  c.style.width=w+'px';c.style.height=h+'px';c.width=Math.round(w*d);c.height=Math.round(h*d);
+  const res=c===field?low:d,W=Math.max(1,Math.round(w*res)),H=Math.max(1,Math.round(h*res));
+  c.style.width=w+'px';c.style.height=h+'px';
+  if(c.width!==W)c.width=W;
+  if(c.height!==H)c.height=H;
  }
+ appliedQuality=opt.quality;
+ $('qualitySize').textContent=field.width===surface.width?'渲染 '+surface.width+' × '+surface.height:
+  '背景 '+field.width+' × '+field.height+'　前景 '+surface.width+' × '+surface.height;
  scale=Math.max(surface.width/1672,surface.height/941);
  const fx=surface.width/scale/1672,fy=surface.height/scale/941;
  const left=cap(Math.min(.92*(1-fx),.58-fx*.5),0,1-fx);
@@ -68,10 +108,11 @@ function draw(){
  needsDraw=false;
 }
 function landscapeFrame(){
- return {box,scale,t:tide.landscape,flow:opt.motion/100*(1+atmo.rain*.45+atmo.calm*.17),rings:tide.rings,f:road.away?null:tide.companion()};
+ return {box,scale:scale*field.width/surface.width,t:tide.landscape,flow:opt.motion/100*(1+atmo.rain*.45+atmo.calm*.17),rings:tide.rings,f:road.away?null:tide.companion()};
 }
 let last=0,stamp=0,raf=0;
 // 按浏览器实际回调的节奏分频。每组取中位数，避免一次解码抖动拖慢之后的动画。
+const fixedRates=[0,12,30,0,24,48];
 const pacing={
  prev:0,samples:[],period:1000/60,
  observe(ms){
@@ -88,11 +129,11 @@ const pacing={
  due(ms){
   const on=road.on&&!visit.active;
   const sleeping=on&&road.state==='sleep'&&road.age>3&&road.wait-road.age>1.6;
-  if(opt.fps===1||opt.fps===2){
-   // 保留手动指定的 12、30 帧档。严重超时或恢复显示时，舍弃过期的绘制任务。
-   const span=1000/(opt.fps===2?30:sleeping?8:12);
+  if(fixedRates[opt.fps]){
+   // 60 Hz 屏幕绘制 48 帧时，个别帧要等两次刷新，保留这部分误差给下一帧。
+   const span=1000/(opt.fps===1&&sleeping?8:fixedRates[opt.fps]);
    if(last&&!needsDraw&&ms-stamp<span-.65)return false;
-   stamp=(!last||needsDraw||ms-stamp>=span*1.6)?ms:stamp+span;
+   stamp=(!last||needsDraw||ms-stamp>=span*2)?ms:stamp+span;
    return true;
   }
   this.observe(ms);
@@ -218,28 +259,55 @@ function still(){
 }
 field.addEventListener('webglcontextlost',e=>{e.preventDefault();manual=true;cancelFrame();still()});
 field.addEventListener('webglcontextrestored',()=>{paint=renderer(field,sheets);if(paint.background)paint.background(trail.background());manual=false;field.hidden=false;poster.hidden=true;needsDraw=true;schedule()});
-let resizing;
+let resizing,queuedPose=null,loadingWidth=0,resizeTicket=0;
 window.addEventListener('resize',()=>{if(loaded){fit();if(manual)still();schedule();clearTimeout(resizing);resizing=setTimeout(refreshSize,230)}});
-const desired=()=>Math.max(innerWidth,innerHeight*16/9)*(devicePixelRatio||1)>1960?3840:1920;
+const desired=()=>opt.quality===1?1920:opt.quality>=2||Math.max(innerWidth,innerHeight*16/9)*(devicePixelRatio||1)>1960?3840:1920;
+// 背景和动作可能需要不同的解码比例。先留住正在播放的姿势，等新图集就绪后再替换。
+async function refreshPose(){
+ if(queuedPose){
+  queuedPose.gone=true;queuedPose.img?.close?.();queuedPose.img=null;queuedPose=null;
+ }
+ const current=outing.item;
+ if(!current||!outing.active())return;
+ const next=outing.fetch(outing.key,true);
+ if(next===current)return;
+ queuedPose=next;
+ await next.promise;
+ if(queuedPose!==next)return;
+ queuedPose=null;
+ if(!next.ok||current!==outing.item){next.gone=true;next.img?.close?.();return}
+ outing.release();outing.item=next;
+ needsDraw=true;schedule();
+}
 async function refreshSize(){
  const width=desired();trail.go(trail.goal);
- if(poster.naturalWidth===width)return;
+ refreshPose();
+ if(loadingWidth===width||(!loadingWidth&&poster.naturalWidth===width))return;
+ const ticket=++resizeTicket;loadingWidth=width;
  poster.src=atlas['sea'+width];emptySea.src=atlas['open'+width];
  const next=new Image();next.src=width>1920?atlas.high:atlas.near;
- try{await Promise.all([poster.decode(),emptySea.decode(),next.decode()])}catch{return}
+ try{await Promise.all([poster.decode(),emptySea.decode(),next.decode()])}
+ catch{if(ticket===resizeTicket){loadingWidth=0;notice('画质切换未完成，请重新选择画质')}return}
+ if(ticket!==resizeTicket)return;
+ loadingWidth=0;
  portrait=next;
- if(outing.active())outing.item=outing.fetch(outing.key);
- // 在跨屏时仅更换海面纹理，避免重复建立图形上下文。
- if(paint.background)paint.background(trail.background());trail.syncBack();
+ // 只在海边刷新海面，其他场景由 trail.go 管理。宽屏边缘沿用最新贴图。
+ if(!trail.dry){
+  if(!manual&&paint.background)paint.background(trail.background());
+  $('back').dataset.tag='';trail.syncBack();
+ }
+ if(manual)still();
  needsDraw=true;schedule();
 }
 async function init(){
- poster.src=atlas['sea'+desired()];sheets.whale.src=atlas.whale;sheets.land.src=atlas.land;irisMap.src=atlas.eyes;
- poses.src=atlas.poses;emptySea.src=atlas['open'+desired()];reaction.art.src=atlas.reactions;
- stepsArt.src=atlas.front;portrait.src=desired()>1920?atlas.high:atlas.near;coastMap.src=atlas.coasts;
+ const startWidth=desired();
+ poster.src=atlas['sea'+startWidth];sheets.whale.src=atlas.whale;sheets.land.src=atlas.land;irisMap.src=atlas.eyes;
+ poses.src=atlas.poses;emptySea.src=atlas['open'+startWidth];reaction.art.src=atlas.reactions;
+ stepsArt.src=atlas.front;portrait.src=startWidth>1920?atlas.high:atlas.near;coastMap.src=atlas.coasts;
  await Promise.all([poster,sheets.whale,sheets.land,irisMap,poses,emptySea,stepsArt,portrait,coastMap,reaction.art].map(i=>i.decode()));
  fit();paint=renderer(field,sheets);
  loaded=true;trail.option=opt.trips;daily.readClock(true);climate(0,true);startWeather();modeSync();tide.tick(0,opt.motion/100);road.tick(0);
+ if(startWidth!==desired())refreshSize();
  await trail.ready;draw();poster.hidden=true;
  document.body.dataset.ready='1';schedule();
 }

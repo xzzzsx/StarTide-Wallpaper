@@ -141,6 +141,7 @@ class Tide {
  }
  scenery(g,flow,f){
   const {landscape}=this;
+  if(typeof lens!=='undefined')lens.back(g,landscape);
   if(trail.dry)placeFX.draw(g,landscape,flow);
   else{sky(g,landscape,f,flow);port.draw(g,landscape,flow)}
  }
@@ -158,5 +159,6 @@ class Tide {
   if(!visit.active){
    if(road.on)road.draw(g);else window.drawEyes(g,img,t,e.x,e.y,this.blink,this.happy);
   }
+  if(trail.dry&&opt.quality>=2&&opt.fps!==1&&!backgroundFps&&!visit.active&&!trail.fade&&lens.on)lens.foreground(g,this.landscape);
  }
 }

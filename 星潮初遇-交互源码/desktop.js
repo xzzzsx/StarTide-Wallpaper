@@ -13,7 +13,7 @@
   if(!first&&was===hide&&backgroundFps===Math.max(0,fps))return;
   window.coveredByWork=hide;backgroundFps=Math.max(0,fps);
   cancelFrame();boostUntil=0;
-  if(hide){hiddenSince=Date.now();hush();syncWeather();return}
+  if(hide){hiddenSince=Date.now();hush();syncWeather();globalThis.releaseSceneLight?.();return}
   if(first||was){
    if(was&&Date.now()-hiddenSince>8000){
     chat.hide();daily.pending=null;
@@ -23,7 +23,36 @@
   }
   needsDraw=true;schedule();
  }
- function hush(){cancelHold();updateVoice(false);readBubble.toggle(false)}
+ let pressedButton=null;
+ const counts=window.deskCounts=[0,0,0];
+ function cancelDesk(){pressedButton=null;cancelHold()}
+ function hush(){cancelDesk();updateVoice(false);readBubble.toggle(false)}
+ // 只处理播放器已确认落在桌面空白区域的左键。设置窗口和浏览器仍走原生事件。
+ function deskButton(msg){
+  const values=msg.slice(5).split(',').map(Number);
+  const [down,x,y,w,h]=values;
+  if(values.length!==5||!values.every(Number.isSafeInteger)||(down!==0&&down!==1)||
+     x<0||y<0||x>=w||y>=h||!done.hidden||!loaded||road.away||
+     window.coveredByWork||document.hidden||!menu.hidden||diary.visible){cancelDesk();return}
+  const clientX=x*innerWidth/w,clientY=y*innerHeight/h;
+  const e={button:0,isPrimary:true,pointerId:1,clientX,clientY};
+  const el=document.elementFromPoint(clientX,clientY);
+  const button=el?.closest('button');
+  if(down){
+   cancelDesk();counts[0]++;
+   if(button){
+    if(button===knob||button===$('stopDay')||button===$('speechLine')||button===$('speakBubble')){
+     pressedButton=button;
+     if(chat.shown&&!daily.tour)chat.until=Math.max(chat.until,tide.t+2);
+    }
+   }else if(scene.contains(el))interact(e);
+   return;
+  }
+  counts[1]++;
+  const held=pressedButton;pressedButton=null;
+  if(held){if(held===button)held.click();return}
+  if(finishTap(e))counts[2]++;
+ }
  // 只在空闲时沿最近的屏幕边缘跑回来。吃饭、睡觉、预览和点选动作接着原来的进度。
  let awaySince=0,lastHello=-Infinity,rim=0;
  function welcome(now,edge){
@@ -107,15 +136,16 @@
  const dispatch={
   'petrim:left'(){rim=-1},'petrim:right'(){rim=1},
   petout(){transfer(true)},pethome(){transfer(false)},
-  edit(){transfer(false,false);done.hidden=false;layout();if(menu.hidden)toggle()},
+  edit(){cancelDesk();transfer(false,false);done.hidden=false;layout();if(menu.hidden)toggle()},
   back(){done.hidden=true;layout();hideMenu();if(diary.visible)diary.close();hush()},
-  mute(){hush();setTapVoice(false)},focuslost:hush,cancel:cancelHold,ask(){chat.ask(true)},pause,
+  mute(){hush();setTapVoice(false)},focuslost:hush,cancel:cancelDesk,ask(){chat.ask(true)},pause,
   cover(){power(-1)},uncover(){power(0)},work(){power(10)},sliver(){power(4)},
   tour(){if(road.away)return;if(daily.tour)daily.endTour();else daily.startTour()},
   near(){if(!road.away)callNear()}
  };
  bridge.addEventListener('message',e=>{
   const msg=e.data;
+  if(typeof msg==='string'&&msg.startsWith('desk:')){deskButton(msg);return}
   if(typeof msg==='string'&&msg.startsWith('icons:')){
    lastMap=JSON.parse(msg.slice(6));layout();return;
   }

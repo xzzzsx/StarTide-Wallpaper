@@ -15,10 +15,10 @@ const outing={
   this.item=null;item.gone=true;item.ok=false;
   item.img?.close?.();item.img=null;
  },
- fetch(key){
-  const quality=desired()===3840?1:.59,tag=key+'@'+quality;
+ fetch(key,keepCurrent=false){
+  const quality=opt.quality===1?.5:desired()===3840?1:.59,tag=key+'@'+quality;
   if(this.item?.tag===tag&&!this.item.failed)return this.item;
-  this.release();
+  if(!keepCurrent)this.release();
   const item={ok:false,tag,rects:cells[key]};
   // 从内嵌 WebP 解码到屏幕需要的尺寸，换动作时立刻释放上一张位图。
   item.promise=(async()=>{
@@ -167,13 +167,13 @@ const outing={
    const down=(n===1||n===3||n===5)?1:-1;
    const nod=Math.exp(-beat*6)*sin(beat*9)*down;
    g.rotate(nod*.033);g.translate(0,2.9*nod+3*chew);
-   g.drawImage(this.item.img,...src,-seat*.683,-(n<4?431:429)*.683+chew*248,303,302-chew*248);
+   lens.blit(g,this.item,src,-seat*.683,-(n<4?431:429)*.683+chew*248,303,302-chew*248);
   }else if(id==='sleep'){
    const width=394,k=width/[652,651,658,657,655,654][n];
    const dx=[445,428,444,429,438,430][n];
    const dy=[338,338,245,245,291,291][n];
    const dh=sin(a*1.73)*1.18;
-   g.drawImage(this.item.img,...src,-dx*k,-dy*k-dh,w/2.4*k,h/2.4*k+dh);
+   lens.blit(g,this.item,src,-dx*k,-dy*k-dh,w/2.4*k,h/2.4*k+dh);
   }else{
    let foot=306;
    if(key==='fun2')foot=308;
@@ -182,7 +182,7 @@ const outing={
    if(id==='umbrella')g.rotate(.044*sin(3.5*a));
    if(id==='read'||id==='tea'||id==='letter'||id==='paint')g.rotate(.009*sin(2.49*a));
    if(id==='stretch'&&n===2)g.rotate(.045*sin(4*a));
-   g.drawImage(this.item.img,...src,-157,-foot,314,314);
+   lens.blit(g,this.item,src,-157,-foot,314,314);
   }
   g.restore();
  },
@@ -190,7 +190,11 @@ const outing={
   if(!this.item.ok)return false;
   const {state:id,age:a,wait,x,y:bottom,scale:s}=road,u=a/wait,n=this.index,t=tide.t;
   g.save();g.translate(x,bottom);g.scale(s,s);g.rotate(this.tilt);
-  if(trail.dry){
+  if(trail.dry&&lens.on){
+   lens.ground(g,this,id,n,a,t);
+   if(this.boat)raft.accessories(g,id,t);
+   this.sprite(g,id,n,a);
+  }else if(trail.dry){
    const r=id==='sleep'?194:id==='snowman'?142:this.boat?112:76;
    g.save();
    if(trail.key==='lane'){
@@ -216,7 +220,8 @@ const outing={
   this.sprite(g,id,n,a);
   if(this.boat)raft.draw(g,id,t,true);
   }
-  if(id==='rice'&&n<5){
+  if(id==='rice'&&n<5&&lens.on)lens.steam(g,t);
+  else if(id==='rice'&&n<5){
    for(let i=0;i<3;i++){
     const p=(a*.86+i/3)%1;
     g.save();g.translate(-13+18*i+3*sin(p*6),-115-p*61);g.lineCap='round';

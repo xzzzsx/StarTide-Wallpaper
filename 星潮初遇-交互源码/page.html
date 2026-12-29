@@ -115,10 +115,14 @@ html.onDesk #msg{bottom:calc(var(--bottom-safe,0px) + 26px)}
 #paths button:hover img{transform:scale(1.09)}
 #paths button[aria-pressed=true]{border-color:#abedff}
 #paths button[aria-pressed=true]:after{content:'';position:absolute;right:6px;top:6px;background:#a6efff;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 2px #254468a8}
-#journey{margin:9px 0 6px;border:1px solid #accff833;padding:3px 10px;background:#8ec8ff0c;border-radius:12px}
-#journey summary{font-size:13px;font-weight:600}
-#journey summary span{float:right;font-size:12px;color:#a6dcff;font-weight:400}
-#journey p{margin:4px 0 8px}
+#journey,#qualityOptions{margin:9px 0 6px;border:1px solid #accff833;padding:3px 10px;background:#8ec8ff0c;border-radius:12px}
+#journey summary,#qualityOptions summary{font-size:13px;font-weight:600}
+#journey summary span,#qualityOptions summary span{float:right;font-size:12px;color:#a6dcff;font-weight:400}
+#journey p,#qualityOptions p{margin:4px 0 8px}
+#qualityOptions .row{margin:9px 0 6px}
+#qualityOptions .row select{min-width:min(179px,60%)}
+#qualitySize{font-size:12px;font-variant-numeric:tabular-nums;display:block;color:#b6e4ff;margin-top:4px}
+#qualityOptions p{line-height:1.65}
 #tones{display:flex;gap:6px;margin:7px 0}
 #tones button{flex:1;font-size:12px;padding:7px 0;color:#dbefff}
 #tones button[aria-pressed=true]{background:#2e608a;color:white;border-color:#9edbff}
@@ -153,6 +157,13 @@ html.onDesk #msg{bottom:calc(var(--bottom-safe,0px) + 26px)}
 </div></div>
 <p>点脸颊看她害羞，摸摸头、点尾巴或连续轻点试试。点下沿叫她走近，点手掌击掌。点文字接话，每次启动默认静音。</p>
 <button id="tapVoice" aria-pressed="false">点她说话 · 已关</button>
+<details id="qualityOptions"><summary>画质与性能<span id="qualitySummary"></span></summary>
+<label class="row"><span>画质</span><select id="quality" aria-describedby="qualityHint qualitySize"><option value="1">节能 · 轻量背景</option><option value="0">均衡 · 日常推荐</option><option value="2">精致 · 高清光影</option><option value="3">超清 · 最高 4K</option></select></label>
+<output id="qualitySize" for="quality"></output>
+<p id="qualityHint"></p>
+<label class="row"><span>流畅度</span><select id="fps" aria-describedby="fpsHint"><option value="0">自动 · 随动作提速</option><option value="1">省电 · 12 帧</option><option value="4">固定 · 24 帧</option><option value="2">固定 · 30 帧</option><option value="5">固定 · 48 帧</option><option value="3">高帧 · 约 60 帧</option></select></label>
+<p id="fpsHint"></p>
+</details>
 <details id="journey"><summary>和她去旅行<span>九处风景</span></summary>
 <div id="paths"></div>
 <label class="row"><span>换景节奏</span><select id="trips"><option value="0">随活动换景</option><option value="1">慢慢逛</option><option value="2">只在海边</option></select></label>
@@ -197,13 +208,11 @@ html.onDesk #msg{bottom:calc(var(--bottom-safe,0px) + 26px)}
  <button id="readAuto" aria-pressed="false">自动朗读已关 · 本次开启</button>
  <p>气泡使用鲸鱼娘同人配音。开启自动朗读后会出声，按 Esc 或离开窗口关闭。气泡喇叭可单次播放。</p>
 </details>
-<details><summary>桌面与性能</summary>
+<details><summary>桌面与动效</summary>
 <label class="row"><span>桌面图标</span><select id="side"><option value="0">靠左</option><option value="1">靠右</option><option value="2">两侧</option><option value="3">均匀</option></select></label>
 <label class="row"><span>图标区遮光</span><input type="range" id="shade" min="0" max="64"><output id="dark"></output></label>
 <label class="row"><span>全局遮光</span><input type="range" id="dim" min="0" max="55"><output id="tone"></output></label>
 <label class="row"><span>动效幅度</span><input type="range" id="motion" min="25" max="120"><output id="amount"></output></label>
-<label class="row"><span>流畅度</span><select id="fps"><option value="0">自动 · 随动作提速</option><option value="1">省电 · 12 帧</option><option value="2">固定 · 30 帧</option><option value="3">高帧 · 约 60 帧</option></select></label>
-<p>自动档在跑跳、换景和移动鼠标时提速，熟睡时省电。高帧档持续提速，耗电更高。实际帧率随屏幕刷新率变化。</p>
 </details>
 <div class="btns"><button id="reset">还原</button><button id="pause">暂停</button><button id="expand">全屏</button></div>
 <p class="credit">天气动效源自 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a> · <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a></p>

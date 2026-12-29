@@ -141,7 +141,10 @@ const road={
   const render=()=>g.drawImage(poses,x0,y0,w,h,anchorX,anchorY,w,h);
   const lift=cap((this.base-this.y)/235);
   g.save();g.translate(this.x,this.base);g.scale(mag*this.face,mag);
-  g.fillStyle='rgba(15,35,89,'+(.31-.23*lift)+')';g.beginPath();g.ellipse(0,2,73+18*lift,6.2,0,0,TAU);g.fill();
+  if(trail.dry&&lens.on){
+   glow(g,this.face*18,1,115+32*lift,16+lift*5,'#24214a',.48-.32*lift);
+   glow(g,0,0,62,8,'#181337',.61*(1-lift));
+  }else{g.fillStyle='rgba(15,35,89,'+(.31-.23*lift)+')';g.beginPath();g.ellipse(0,2,73+18*lift,6.2,0,0,TAU);g.fill()}
   if(!trail.dry){g.save();g.translate(0,(this.base-this.y)*.32);g.scale(1,-.53);g.globalAlpha=.31*(1-lift);
   render();g.restore()}g.restore();
   g.save();g.translate(this.x,this.y+this.bob);

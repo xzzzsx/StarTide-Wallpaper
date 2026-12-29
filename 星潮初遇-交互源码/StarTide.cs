@@ -410,7 +410,7 @@ sealed class TideWindow : Form {
   }
   if(Screen.PrimaryScreen.Bounds!=bounds){Mount();nextScan=nextLayout=0;}
   var fg=GetForegroundWindow();
-  var focus=fg==icons||fg==desktop||fg==worker;
+  var focus=DesktopFocus(fg);
   if(pet!=null){
    try{pet.Poll(focus,locked||screenOff);}
    catch(Exception ex){Log("暂停桌宠 "+ex.Message);pet.Pause(true);}
@@ -478,14 +478,26 @@ sealed class TideWindow : Form {
   foreach(var b in iconBounds)if(b.Contains(p))return true;
   return false;
  }
+ // 与窗边桌宠使用同一套桌面判断。资源管理器可以让另一层 WorkerW 获得焦点。
+ bool DesktopFocus(IntPtr fg){
+  if(fg==Z)return false;
+  if(fg==icons||fg==desktop||fg==worker||fg==view||fg==list)return true;
+  if(GetClassName(fg,classBuffer,classBuffer.Capacity)==0)return false;
+  string name=classBuffer.ToString();
+  return name=="WorkerW"||name=="Progman";
+ }
+ int presses,blocked,delivered,released;
  bool DesktopSpace(Point pt){
   try{
-   // 仅判断桌面命中项类型，避免点开桌面图标时误触壁纸。
+   // 先检查实际窗口和图标矩形，再排除刚移动的图标。透明桌面有时只返回自定义容器。
    var item=AutomationElement.FromPoint(new System.Windows.Point(pt.X,pt.Y));
-   if(item==null)return false;
-   var type=item.Current.ControlType;
-   return type==ControlType.List||type==ControlType.Pane||type==ControlType.Window;
-  }catch{return false;}
+   if(item!=null){
+    var type=item.Current.ControlType;
+    if(type==ControlType.List||type==ControlType.Pane||type==ControlType.Window)return true;
+    if(type!=ControlType.Custom&&type!=ControlType.Group)return false;
+   }
+  }catch(Exception){}
+  return sentLayout!=null&&DateTime.UtcNow.Ticks<nextScan&&WindowFromPoint(pt)==list&&!IconAt(pt);
  }
  IntPtr InputTarget(){
   if(mouse!=Z&&IsWindow(mouse))return mouse;
@@ -493,9 +505,17 @@ sealed class TideWindow : Form {
   mouse=Child(first,"Chrome_WidgetWin_1");return mouse;
  }
  void MouseTo(int message,Point pt){
+  // 子窗口在别的进程里，重建、缩放或切换前台时可能吞掉模拟鼠标键。
+  // 按键只走播放器消息，附主屏物理尺寸。移动仍用原生悬停，按钮绝不双发。
+  if(message==0x201||message==0x202){
+   if(!bounds.Contains(pt))return;
+   if(message==0x201)delivered++;else released++;
+   Send("desk:"+(message==0x201?"1":"0")+","+(pt.X-bounds.Left)+","+(pt.Y-bounds.Top)+","+bounds.Width+","+bounds.Height);
+   return;
+  }
   var h=InputTarget();if(h==Z)return;
   if(!ScreenToClient(h,ref pt))return;
-  PostMessage(h,message,new IntPtr((message==0x201||message==0x200&&drag)?1:0),new IntPtr((pt.Y<<16)|(pt.X&65535)));
+  PostMessage(h,message,Z,new IntPtr((pt.Y<<16)|(pt.X&65535)));
  }
  Point pendingPoint;
  long pendingUntil;
@@ -504,15 +524,13 @@ sealed class TideWindow : Form {
   pendingUntil=0;
   if(drag){
    drag=false;Send("cancel");
-   // 在按钮之外收回按压，避免移入图标时在原位置触发一次误点。
-   MouseTo(0x202,new Point(bounds.Left-2,bounds.Top-2));
   }
   prevButton=(GetAsyncKeyState(1)&0x8000)!=0;
  }
  bool FreePoint(Point p){
   if(!bounds.Contains(p)||IconAt(p))return false;
   IntPtr h=WindowFromPoint(p);
-  return h==list||h==view&&!IsWindowVisible(list);
+  return h==list||h==view;
  }
  void Input(bool? edge=null){
   if(!ready||covered||editing||going||testing)return;
@@ -537,13 +555,13 @@ sealed class TideWindow : Form {
   if(previous!=p){previous=p;MouseTo(0x200,p);}
   if(down==prevButton&&pendingUntil==0)return;
   var fg=GetForegroundWindow();
-  bool focus=fg==icons||fg==desktop||fg==worker;
+  bool focus=DesktopFocus(fg);
   ButtonEdge(p,down,focus,DateTime.UtcNow.Ticks);
  }
  // 按下到松开之间，桌面可能还没有拿到焦点。原处快点在短暂等焦后只补发一次。
  void ButtonEdge(Point p,bool down,bool focus,long now){
   if(down&&!prevButton){
-   pendingPoint=p;pendingUntil=now+1800000L;
+   presses++;pendingPoint=p;pendingUntil=now+1800000L;
   }
   prevButton=down;
   if(pendingUntil!=0){
@@ -552,7 +570,7 @@ sealed class TideWindow : Form {
    }
    if(!focus)return;
    pendingUntil=0;
-   if(!FreePoint(pendingPoint)||!DesktopSpace(pendingPoint))return;
+   if(!FreePoint(pendingPoint)||!DesktopSpace(pendingPoint)){blocked++;return;}
    drag=true;MouseTo(0x201,pendingPoint);
   }
   if(!down&&drag){
@@ -575,6 +593,7 @@ sealed class TideWindow : Form {
   if(!ready||going||editing||testing||!covered)return;
   try{
    MemoryTarget(false);loadMode=-1;testing=true;tick.Stop();Release();Send("focuslost");
+   if(sentAway)Send("pethome");
    var setup=await Run("(()=>{if(paused||!menu.hidden||diary.visible||daily.tour||opt.banter===4)return false;window._tapLevel=$('level').value;$('level').value='0';daily.startTour();return true})()");
    if(setup!="true"){Log("跳过点按自检");return;}
    covered=false;Send("uncover");await Task.Delay(1050);
@@ -586,7 +605,10 @@ sealed class TideWindow : Form {
    await Task.Delay(490);
    Log("静音点按自检 "+await Run("JSON.stringify([chat.shown,chat.tourDone,reaction.kind,!!readBubble.player,readBubble.enabled,talkAllowed,tapVoice])"));
   }catch(Exception e){Log(e.Message);}
-  finally{EndTest("if(window._tapLevel!==undefined){chat.hide();daily.endTour();$('level').value=window._tapLevel;delete window._tapLevel}");}
+  finally{
+   if(sentAway)Send("petout");
+   EndTest("if(window._tapLevel!==undefined){chat.hide();daily.endTour();$('level').value=window._tapLevel;delete window._tapLevel}");
+  }
  }
  async void EndTest(string cleanup){
   if(!going)try{await Run(cleanup);}catch(Exception ex){Log(ex.Message);}
@@ -596,7 +618,7 @@ sealed class TideWindow : Form {
  async void Inspect(bool trial){
   if(!ready||going)return;
   try{
-   if(!trial)Log("壁纸人物外出="+await Run("road.away===true"));
+   if(!trial)Log("壁纸人物外出="+await Run("road.away===true")+" 桌面前台="+activeDesktop+" 按下/拦截/送达/松开="+presses+"/"+blocked+"/"+delivered+"/"+released+" 页面按下/松开/回应="+await Run("window.deskCounts"));
    if(trial){MemoryTarget(false);loadMode=-1;testing=true;covered=false;tick.Stop();Send("uncover");await Task.Delay(900);}
    Log("检查 "+await Run("JSON.stringify([document.body.dataset.ready,innerWidth,innerHeight,field.width,field.height,document.hidden,!!window.coveredByWork,trail.key,road.state,visit.stage,tide.t,!!paint.background,!!readBubble.enabled,talkAllowed,paused,!!station,problem,safeUI.icons.length,safeUI.frame(),safeUI.gear,safeUI.bar,chat.position,tapVoice,opt.banter,reaction.kind,chat.shown,reaction.posed(),backgroundFps,!!wxTicker,!!raf,!!slowTimer])")+" 负载档="+loadMode+" 遮挡="+Math.Round(coverage*100,1)+"% 低内存="+lowMemory+" 点击层="+InputTarget()+" 图标层="+list);
    if(trial){

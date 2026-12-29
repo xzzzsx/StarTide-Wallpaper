@@ -68,7 +68,7 @@ const trail={
   const g=c.getContext('2d',{alpha:false});
   paint({...frame,f:null});
   g.drawImage(field,0,0,c.width,c.height);
-  const r=scale*c.width/field.width;
+  const r=scale*c.width/surface.width;
   g.save();g.setTransform(r,0,0,r,-box[0]*1672*r,-box[1]*941*r);
   tide.scenery(g,opt.motion/100,null);
   g.restore();

@@ -105,6 +105,24 @@ const run=new Function('assert',`
  for(let n=0;n<40;n++){send('petout');send('cover');send('pethome');send('work')}
  send('petout');send('edit');assert(!road.away&&!menu.hidden);send('back');assert(menu.hidden);
  assert.deepEqual(events,['ready','petpause','petresume']);
+ const scene={contains:el=>el===surface};
+ surface.closest=()=>null;
+ surface.getBoundingClientRect=()=>({left:0,top:0,width:innerWidth,height:innerHeight});
+ document.elementFromPoint=()=>surface;
+ let responses=0;
+ reaction.part=()=> 'face';reaction.play=()=>responses++;
+ visit.active=false;visit.stage='away';road.on=false;daily.tour=null;paused=false;
+ const down='desk:1,1150,207,1920,1080',up='desk:0,1150,207,1920,1080';
+ send(down);assert.equal(press.kind,'poster');assert(Math.abs(press.x-1001.46)<1);
+ send(up);send(up);assert.equal(responses,1);
+ for(const stop of ['cancel','focuslost','cover','petout','desk:0,1270,207,1920,1080','desk:0,0,0,0,0']){
+  send(down);send(stop);send('uncover');send('pethome');send(up);assert.equal(responses,1,stop);
+ }
+ let spoke=0;const speak=$('speakBubble');speak.closest=()=>speak;speak.click=()=>spoke++;
+ document.elementFromPoint=()=>speak;
+ send(down);send('cancel');send(up);assert.equal(spoke,0);
+ send(down);send(up);assert.equal(spoke,1);assert.equal(responses,1);
+ assert.equal(window.deskCounts[2],1);
  console.log('桌宠互斥、原画与宽屏、静音、误点、低帧率、遮挡、暂停、近景、作息、定向回家、气泡及换景渐变通过。');
 `);
 run(assert);

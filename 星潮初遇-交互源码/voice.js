@@ -108,7 +108,7 @@ function finishTap(e){
  const {x,y,kind}=hit;
  if(!kind){reaction.cancelPose();tapGround(x,y);return}
  tide.move(x,y);reaction.play(hit);
- needsDraw=true;schedule();
+ needsDraw=true;schedule();return true;
 }
 function hearSample(button){
  const same=audition===button;

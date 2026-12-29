@@ -19,7 +19,7 @@ public class MouseEdgeSandbox {
  // 与真实桌面没有任何联系。窗口、指针、前台状态、按钮、时间、消息队列仅在内存中表示。
  readonly IntPtr Z=IntPtr.Zero,desktop=(IntPtr)1,worker=(IntPtr)2,icons=(IntPtr)3,view=(IntPtr)4,list=(IntPtr)5,other=(IntPtr)7;
  bool ready=true, covered=false, editing=false, going=false, testing=false, drag=false, prevButton=false;
- bool foreground=true, physical=false, blank=true, visible=true;
+ int presses,blocked; bool foreground=true, physical=false, blank=true, visible=true;
  long nowTicks=10000000L, pendingUntil;
  int? polledRelease;
  int uptime {get{return unchecked((int)(nowTicks/10000L));}}
@@ -40,6 +40,7 @@ public class MouseEdgeSandbox {
  Rectangle[] iconBounds=new[]{new Rectangle(120,100,60,60)};
  class FakeCursor {public Point Position;}
  readonly FakeCursor Cursor=new FakeCursor();
+ bool DesktopFocus(IntPtr fg){return fg==desktop||fg==worker||fg==icons;}
  IntPtr GetForegroundWindow(){return foreground ? desktop : other;}
  IntPtr WindowFromPoint(Point p){return p.X<80?other:visible?list:view;}
  bool IsWindowVisible(IntPtr h){return visible;}
@@ -113,7 +114,7 @@ public class MouseEdgeSandbox {
     check("正常一对轮询之后迅速开始新的原始输入","pPrR","DUDU");
     check("相同点两次原始快按，间隔足够一次系统轮询","rR:q:rR","DUDU");
     check("原始和轮询交替完成两次独立点击","p:r:RPrp:R:P","DUDU");
-    check("进图标取消后移回桌面立刻重新轻点","riqfqRrR","DCXDU");
+    check("进图标取消后移回桌面立刻重新轻点","riqfqRrR","DCDU");
     check("桌面重新显现当前已按下，首击应送达","cpuP","DU");
     check("轮询按下与原始抬起","pR","DU");
     check("原始按下与轮询抬起","rP","DU");
@@ -125,15 +126,15 @@ public class MouseEdgeSandbox {
     check("延迟获焦 200 毫秒，超时丢弃","nrR++yq","");
     check("按住等焦且移动到阈值","nrmyqR","DU");
     check("按住等焦且移动超出阈值","nrjyqR","");
-    check("抬起前失焦，取消并在场景外补抬起","rnR","DCX");
-    check("切到遮挡时取消，再恢复首击","rcRurR","DCXDU");
+    check("抬起前失焦，取消且不再补发抬起","rnR","DC");
+    check("切到遮挡时取消，再恢复首击","rcRurR","DCDU");
     check("前一个取样在别的窗口，直接移入点击","aqfpP","DU");
     check("在别的窗口按下才进入桌面","apfqP","");
     check("图标上按下才进入空白区域","irfqR","");
     check("从任务栏进入桌面时已经按住","tpfpP","");
     check("始终点击图标","irR","");
-    check("空白处开始拖进图标再返回","riqfqR","DCX");
-    check("空白处开始拖出屏幕","rtqR","DCX");
+    check("空白处开始拖进图标再返回","riqfqR","DC");
+    check("空白处开始拖出屏幕","rtqR","DC");
     check("未获焦挂起时移入图标","nriqyR","");
     check("无障碍命中非空白时拒绝点击","zrR","");
     check("桌面隐藏图标后点击视图","hrR","DU");
@@ -146,7 +147,7 @@ public class MouseEdgeSandbox {
     check("轮询去重跨有符号时间翻转","wd:q:Dq:llrR","DUDU");
     check("轮询去重跨计时器完整回绕","Wd:q:Dq:llrR","DUDU");
     check("轮询和旧消息均未弄丢真正的新连击","dq:Dq:lldD:dD:llll","DUDUDU");
-    lines.Add("合计 "+passes+" 通过，"+failures+" 失败。D 按下，U 桌面内松开，C 取消，X 桌面外松开。");
+    lines.Add("合计 "+passes+" 通过，"+failures+" 失败。D 按下，U 桌面内松开，C 取消。");
     return lines.ToArray();
  }
 }

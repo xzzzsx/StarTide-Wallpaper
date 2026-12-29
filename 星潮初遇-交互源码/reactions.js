@@ -31,6 +31,7 @@ const reaction={
    if(r.state==='photo'&&(v<160||u<-30&&v<219))return 'photo';
    if(r.state==='tea'&&Math.abs(u)<75&&v<147)return 'tea';
    if(r.state==='read'&&Math.abs(u)<105&&v<141)return 'read';
+   if(r.state==='letter'&&Math.abs(u+17)<34&&v>116&&v<155)return 'letter';
   }
   const dir=this.posed()||outing.active()?1:r.face;
   if(u*dir>82&&v<160)return 'tail';
@@ -40,6 +41,7 @@ const reaction={
  },
  choose(part){
   const pool=part==='face'?['shy','wink','heart','surprise']:
+    part==='letter'?['heart','wink','surprise','shy']:
     part==='pat'?['pat','heart','shy','wink']:
     part==='palm'?['palm','surprise','heart','wink']:
     part==='tail'?['tail','surprise','wink','heart']:
@@ -114,6 +116,7 @@ const reaction={
   if(part==='palm'&&mood!=='heart')key='palm';
   if(part==='pat'&&mood!=='shy')key='pat';
   if(part==='tail')key='tail';
+  if(part==='letter')key='letter';
   chat.respond(key,this.line(key));
  },
  splash(x,y,k){
@@ -167,7 +170,10 @@ const reaction={
    render();g.restore();
   }
   if(boat)raft.draw(g,r.state,tide.t,false);
-  g.fillStyle='#1c295847';g.beginPath();g.ellipse(0,lift+1,70+dy*.29,8,0,0,TAU);g.fill();
+   if(!wet&&lens.on){
+    glow(g,12,lift+1,112,16,'#24214a',.37);
+    glow(g,0,lift,63,8,'#181337',.48);
+   }else{g.fillStyle='#1c295847';g.beginPath();g.ellipse(0,lift+1,70+dy*.29,8,0,0,TAU);g.fill()}
   render();
   if(boat)raft.draw(g,r.state,tide.t,true);
   g.restore();

@@ -14,7 +14,11 @@ for(const line of Object.values(replies).flat(2))assert.notEqual(bubbleIndex[lin
 for(const [scene,x,y,zone] of [['read',-16,174,'face'],['read',0,92,'read'],['rice',-15,91,'rice'],['tea',5,93,'tea'],['wave',0,240,'pat'],['wave',117,97,'tail'],['sleep',-94,65,'sleep'],['sleep',49,55,'blanket']]){
  road.state=scene;assert.equal(reaction.part('actor',road.x+x,road.y-y),zone);
 }
-for(const part of ['face','palm','coat','tail','pat']){
+road.state='letter';
+for(const [x,y,part] of [[-14,136,'letter'],[-14,182,'face'],[119,118,'tail'],[-9,49,'coat']]){
+ assert.equal(reaction.part('actor',road.x+x,road.y-y),part);
+}
+for(const part of ['face','palm','coat','tail','pat','letter']){
  const batch=new Set();
  for(let i=0;i<80;i++){
   tide.t+=.23;
@@ -26,4 +30,4 @@ for(const part of ['face','palm','coat','tail','pat']){
   chat.history.push(pair[0]);if(chat.history.length>24)chat.history.shift();
  }
 }
-console.log('分区、400 次连点、气泡录音检查通过。');
+console.log('分区、480 次连点、气泡录音检查通过。');

@@ -1,0 +1,23 @@
+<style>
+#proof{position:fixed;z-index:18;bottom:3.2vh;left:50%;transform:translateX(-50%);background:#101a32df;padding:6px;border:1px solid #fffffe35;box-shadow:0 6px 20px #050f302b;display:flex;align-items:center;gap:2px;max-width:97%;border-radius:23px;white-space:nowrap}
+#proof button{border:0;background:transparent;color:#e2edff;font:500 13px/1.4 "Microsoft YaHei UI",sans-serif;padding:8px 13px;outline-offset:-2px;border-radius:18px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#proof button svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#proof button:hover{background:#bedfff24}
+#proof [aria-pressed=true]{background:#f3f7ff;color:#263961}
+#proof button[aria-pressed=true]:hover{background:white}
+#proof .sep{height:17px;width:1px;background:#fbffff31;margin:0 5px}
+#proof #lensOn[aria-pressed=true]{color:#ffe6b7;background:#f8bb702a}
+#proof #qualityOpen{font-size:13px;color:#e4f1ff;background:#ffffff09;border-radius:18px;border-color:#ffffff2a;padding:6px 5px 6px 10px}
+#proof #qualityOpen option{color:#e4f1ff;background:#1d2947}
+#knob,#menu,#talk,#speech,#daytrip,#msg{display:none!important}
+@media(max-width:680px){#proof{border-radius:20px;gap:0}#proof button{font-size:12px;padding:8px}#proof button svg{display:none}#proof .sep{margin:0 2px}#proof #qualityOpen{padding:8px}}
+@media(max-width:418px){#proof{flex-wrap:wrap;width:282px;justify-content:center}#proof .sep{display:none}#proof #lensOff{margin-left:15px}}
+</style>
+<nav id="proof" aria-label="光影试映">
+<button data-take="kitchen" title="1　鲸鱼小厨"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>小厨</button>
+<button data-take="lane" title="2　雨灯小巷"><svg viewBox="0 0 24 24"><path d="M2 13a10 10 0 0 1 20 0c-1.4-1.5-3.4-1.6-5 0q-5-3-10 0c-1.7-1.6-3.5-1.4-5 0ZM12 2v1m0 9v7a2.5 2.5 0 1 0 5 0"/></svg>雨巷</button>
+<button data-take="bedroom" title="3　月光阁楼，点小鲸灯可关灯"><svg viewBox="0 0 24 24"><path d="M20.3 14a8.8 8.8 0 0 1-10.8-11A9.3 9.3 0 1 0 20.3 14Z M17 3v6m-3-3h6"/></svg>阁楼</button>
+<i class="sep"></i><button id="lensOff" title="A　原版光影">原版</button><button id="lensOn" title="D　精细光影">光影版</button><i class="sep"></i>
+<select id="qualityOpen" title="切换画质" aria-label="切换画质"><option value="1">节能</option><option value="0">均衡</option><option value="2" selected>精致</option><option value="3">超清</option></select>
+<button id="pxPause" title="空格　定格比较">暂停</button>
+</nav>
