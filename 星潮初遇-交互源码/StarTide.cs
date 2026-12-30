@@ -12,6 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 using System.Windows.Automation;
 
 sealed class TideWindow : Form {
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+ static extern int RegisterApplicationRestart(string command,uint flags);
  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p,IntPtr prev,string cl,string title);
  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr w,IntPtr l,uint f,int ms,out IntPtr result);
@@ -40,6 +42,14 @@ sealed class TideWindow : Form {
  static readonly string logPath=Path.Combine(profile,"运行记录.txt");
  static readonly string[] actions={"exit","mute","reload","edit","pause","test","tapcheck","inspect","measure","near","tour","ask","pet","link","solo","home","start"};
  static void Log(string s){try{File.AppendAllText(logPath,DateTime.Now.ToString("MM-dd HH:mm:ss.fff ")+s+Environment.NewLine);}catch{}}
+ // 仅向 Windows 登记当前运行实例。重启电脑仍由原有的登录快捷方式负责。
+ // 恢复参数不放入 actions，迟到的恢复请求不能把用户已切换的模式改回去。
+ static void RegisterRecovery(bool solo){
+  const uint noReboot=8;
+  string action=solo?"/restoresolo":"/restorewall";
+  int hr=RegisterApplicationRestart(action,noReboot);
+  Log(hr==0?"系统恢复已登记 "+action:"系统恢复登记失败 0x"+hr.ToString("X8"));
+ }
  [STAThread] static void Main(string[] args){
   SetProcessDpiAwarenessContext(new IntPtr(-4));
   Directory.CreateDirectory(profile);
@@ -50,22 +60,36 @@ sealed class TideWindow : Form {
     if(Array.IndexOf(actions,arg)>=0)try{using(var e=System.Threading.EventWaitHandle.OpenExisting(@"Local\StarTideWall-2a180c64-"+arg))e.Set();}catch{}
     return;
    }
+   bool restoring=arg=="restorewall"||arg=="restoresolo";
+   if(restoring)arg=arg=="restoresolo"?"solo":"start";
    if(arg!="start"&&arg!="test"&&arg!="edit"&&arg!="pet"&&arg!="link"&&arg!="solo")return;
    Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
    try{
     if(File.Exists(logPath)&&new FileInfo(logPath).Length>200000)File.WriteAllText(logPath,"");
+    using(var process=System.Diagnostics.Process.GetCurrentProcess())
+     Log((restoring?"系统恢复启动":"程序启动")+" 进程="+process.Id+" 模式="+arg);
     Application.ThreadException+=(s,e)=>Log(e.Exception.ToString());
+    int retries=0;
     using(var mascot=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath))
     while(arg!=null){
-     if(arg=="pet"||arg=="solo"){arg=Solo(mascot);continue;}
-     using(var wall=new TideWindow()){
+     if(arg!="test"&&arg!="recover")RegisterRecovery(arg=="pet"||arg=="solo");
+     if(arg=="pet"||arg=="solo"){arg=Solo(mascot);retries=0;continue;}
+     // 消息循环独立于桌面子窗口。资源管理器重建桌面时可能直接销毁子窗口，
+     // 既收不到 FormClosed，也不能再给它发送 Close 或 BeginInvoke。
+     var wall=new TideWindow();
+     try{
       if(mascot!=null)wall.Icon=mascot;
-      wall.openOptions=arg=="edit";wall.Launch(arg=="test",arg=="link");
-      using(var context=new ApplicationContext(wall))Application.Run(context);
-      arg=wall.nextSession;
+      wall.openOptions=arg=="edit";
+      if(wall.Launch(arg=="test",arg=="link",retries))Application.Run();
+     }finally{wall.Clean();}
+     arg=wall.nextSession;
+     if(arg=="recover"){
+      if(wall.readyAt>=0&&wall.elapsed.ElapsedMilliseconds-wall.readyAt>=30000)retries=0;
+      if(++retries>5){Log("连续恢复失败，已停止重试，可从快捷方式重新启动");break;}
      }
     }
    }catch(Exception e){Log(e.ToString());}
+   finally{Log("程序已结束");}
   }
  }
  // 独立模式不建壁纸窗口，也不初始化浏览器或天气。两种入口共用同一互斥锁。
@@ -86,6 +110,7 @@ sealed class TideWindow : Form {
      foreach(var pair in hub)if(pair.Value.WaitOne(0)){
       switch(pair.Key){
        case "exit":case "link":case "start":case "edit":
+        Log("桌宠收到指令 "+pair.Key);
         next=pair.Key=="exit"?null:pair.Key=="start"?"link":pair.Key;
         pulse.Stop();notify.Visible=false;Application.ExitThread();return;
        case "pet":case "solo":pet.Summon();break;
@@ -131,7 +156,7 @@ sealed class TideWindow : Form {
   if(!sessionNotifications||powerRegistration==Z)Log("系统显示状态通知未完全启用");
  }
  void UnwatchDisplay(){
-  if(sessionNotifications)WTSUnRegisterSessionNotification(Handle);
+  if(sessionNotifications&&!IsDisposed&&IsHandleCreated)WTSUnRegisterSessionNotification(Handle);
   if(powerRegistration!=Z)UnregisterPowerSettingNotification(powerRegistration);
  }
  protected override void WndProc(ref Message m){
@@ -167,7 +192,9 @@ sealed class TideWindow : Form {
   Text="星潮初遇";ShowInTaskbar=false;FormBorderStyle=FormBorderStyle.None;TopLevel=false;AutoScaleMode=AutoScaleMode.None;
   BackColor=Color.FromArgb(25,49,98);web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
   foreach(string k in actions)signals[k]=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\StarTideWall-2a180c64-"+k);
-  FormClosed+=(s,e)=>Clean();
+  FormClosed+=(s,e)=>{
+   if(!going)EndSession(e.CloseReason==CloseReason.WindowsShutDown||e.CloseReason==CloseReason.TaskManagerClosing?null:"recover","窗口关闭 "+e.CloseReason);
+  };
  }
  bool Locate(){
   desktop=Child(Z,"Progman");if(desktop==Z)return false;
@@ -215,16 +242,18 @@ sealed class TideWindow : Form {
   if(id=="ask"||id=="near"||id=="tour")Home(id=="tour"?84:15);
   Send(id);
  }
- public void Launch(bool test,bool forceLink){
+ bool Launch(bool test,bool forceLink,int retries){
   testing=test;Log("开始运行");
-  // 登录时桌面图标层可能稍后才创建。就绪即继续，避免长时间占用登录过程。
-  var wait=System.Diagnostics.Stopwatch.StartNew();
+  if(retries>0&&signals["exit"].WaitOne(Math.Min(2000,400*retries)))return false;
+  // 登录或外壳重启时，任务栏可能已出现，图标层仍未创建。等待时也能退出。
   while(!Locate()){
-   if(wait.ElapsedMilliseconds>=30000)throw new InvalidOperationException("未找到图标后面的桌面层");
-   System.Threading.Thread.Sleep(500);
+   if(elapsed.ElapsedMilliseconds>=90000){Log("等待桌面层超时");return false;}
+   if(signals["exit"].WaitOne(500)){Log("等待桌面时收到退出指令");return false;}
+   if(signals["solo"].WaitOne(0)){nextSession="solo";return false;}
   }
   bounds=Screen.PrimaryScreen.Bounds;Size=bounds.Size;
-  Mount();Show();WatchDisplay();
+  try{Mount();}catch(InvalidOperationException){nextSession="recover";Log("桌面挂载期间发生变化，稍后重试");return false;}
+  Show();WatchDisplay();loadingAt=elapsed.ElapsedMilliseconds;
   var menu=new ContextMenuStrip();
   if(!testing)try{
    pet=new DeskPet(root,profile,false,s=>signals[s].Set());
@@ -240,12 +269,13 @@ sealed class TideWindow : Form {
   menu.Items.Add("立即静音",null,(s,e)=>Send("mute"));
   menu.Items.Add("重新载入",null,(s,e)=>Reload());
   menu.Items.Add(new ToolStripSeparator());
-  menu.Items.Add("退出并恢复原桌面",null,(s,e)=>Close());
+  menu.Items.Add("退出并恢复原桌面",null,(s,e)=>EndSession(null,"托盘退出"));
   tray.Text="星潮初遇 · 双击打开设置";tray.Icon=Icon;tray.ContextMenuStrip=menu;
   tray.DoubleClick+=(s,e)=>Edit();tray.Visible=true;
   tick.Interval=16;tick.Tick+=(s,e)=>Input();
   status.Interval=150;status.Tick+=(s,e)=>MonitorState();status.Start();
   BeginInvoke(new Action(Init));
+  return true;
  }
  async void Init(){
   try{
@@ -265,11 +295,11 @@ sealed class TideWindow : Form {
    core.DownloadStarting+=(s,e)=>e.Cancel=true;
    core.NavigationCompleted+=(s,e)=>{if(!e.IsSuccess)Fail("打开失败 "+e.WebErrorStatus);};
    core.WebMessageReceived+=(s,e)=>{
-    if(e.Source!=origin+"index.html")return;
+    if(going||e.Source!=origin+"index.html")return;
     string msg=e.TryGetWebMessageAsString();
     if(msg=="ready"){
      Log("网页已就绪 "+web.ClientSize+" 引擎 "+env.BrowserVersionString);
-     ready=true;sentAway=false;covered=false;loadMode=-1;nextLayout=0;previous=new Point(-1,-1);mouse=Z;
+     ready=true;readyAt=elapsed.ElapsedMilliseconds;sentAway=false;covered=false;loadMode=-1;nextLayout=0;previous=new Point(-1,-1);mouse=Z;
      sentLayout=null;nextScan=0;if(testing||openOptions)RefreshIcons(true);
      if(testing)Inspect(true);else if(openOptions){openOptions=false;BeginInvoke(new Action(Edit));}else MonitorState();
     }else if(msg=="failed")Fail("动画载入失败");
@@ -278,20 +308,62 @@ sealed class TideWindow : Form {
     else if(msg=="edit")BeginInvoke(new Action(Edit));
     else if(msg=="done")BeginInvoke(new Action(Back));
    };
-   core.ProcessFailed+=(s,e)=>{Log("子进程 "+e.ProcessFailedKind);if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited)BeginInvoke(new Action(Reload));};
+   core.ProcessFailed+=(s,e)=>{
+    if(going)return;
+    Log("子进程 "+e.ProcessFailedKind);
+    if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited)playerLost=true;
+    else if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited&&IsHandleCreated)BeginInvoke(new Action(Reload));
+   };
    core.Navigate(origin+"index.html");
   }catch(Exception e){Fail(e.ToString());}
  }
- void Fail(string message){Log(message);if(!going)BeginInvoke(new Action(Close));}
- void Clean(){
+ bool playerLost;
+ long loadingAt,readyAt=-1;
+ bool DesktopAlive(){return IsWindow(worker)&&IsWindow(view)&&IsWindow(list);}
+ bool PlayerAlive(){
+  return !playerLost&&!IsDisposed&&IsHandleCreated&&IsWindow(Handle)&&!web.IsDisposed&&
+    (!ready||web.IsHandleCreated&&IsWindow(web.Handle));
+ }
+ void Fail(string message){
+  if(going)return;
+  Log(message);
+  if(PlayerAlive()&&DesktopAlive())BeginInvoke(new Action(()=>EndSession(null,"载入失败")));
+  else playerLost=true;
+ }
+ void EndSession(string next,string reason=null){
   if(going)return;going=true;ready=false;
-  UnwatchDisplay();FastButtons(false);tick.Stop();status.Stop();tray.Visible=false;tray.Dispose();
+  nextSession=next;
+  if(reason!=null)Log("结束当前会话 "+reason);
+  if(next=="recover")Log("桌面或播放器已失效，等待重新挂载");
+  tick.Stop();status.Stop();
+  Application.ExitThread();
+ }
+ void Clean(){
+  going=true;ready=false;
+  tick.Dispose();status.Dispose();FastButtons(false);UnwatchDisplay();
+  var menu=tray.ContextMenuStrip;tray.Visible=false;tray.Dispose();if(menu!=null)menu.Dispose();
   if(pet!=null)pet.Dispose();
   foreach(var ev in signals.Values)ev.Dispose();
-  if(dialog!=null)dialog.Dispose();Log("已退出");
+  // 外壳先销毁浏览器窗口时，旧版 WebView2 在释放控制器时也可能抛错。
+  try{Dispose();}catch(InvalidOperationException ex){Log("旧播放器已失效 "+ex.GetType().Name);}
+  if(dialog!=null)dialog.Dispose();
+  Log(nextSession=="recover"?"旧会话已清理":"已退出");
  }
- void Reload(){if(ready&&!going){MemoryTarget(false);FastButtons(false);Release();Send("focuslost");ready=false;tick.Stop();web.CoreWebView2.Reload();}}
- void Send(string action){if(ready&&!going)web.CoreWebView2.PostWebMessageAsString(action);}
+ void Reload(){
+  if(!ready||going||!PlayerAlive())return;
+  MemoryTarget(false);FastButtons(false);Release();Send("focuslost");
+  ready=false;loadingAt=elapsed.ElapsedMilliseconds;tick.Stop();
+  if(!playerLost)web.CoreWebView2.Reload();
+ }
+ void Send(string action){
+  if(!ready||going||playerLost)return;
+  try{
+   var core=web.CoreWebView2;
+   if(core==null){playerLost=true;return;}
+   core.PostWebMessageAsString(action);
+  }
+  catch(InvalidOperationException){playerLost=true;}
+ }
  void Edit(){
   if(!ready||going||testing)return;
   if(editing){dialog.Activate();Send("edit");return;}
@@ -303,6 +375,7 @@ sealed class TideWindow : Form {
  }
  void Back(){
   if(!editing||going)return;
+  if(!PlayerAlive()||!DesktopAlive()){EndSession("recover");return;}
   editing=false;nextLayout=0;Send("back");Mount();dialog.Close();dialog.Dispose();dialog=null;MonitorState();
  }
  // 按工作区计算矩形并集。一个区域即使被多扇窗口覆盖也只计算一次。
@@ -386,13 +459,20 @@ sealed class TideWindow : Form {
  }
  void MonitorState(){
   if(going)return;
+  // 控件失效后不再访问 Handle，不让托盘指令和布局定时器操作旧播放器。
+  if(!PlayerAlive()||(!editing&&(!DesktopAlive()||GetParent(Handle)!=worker))||
+     (!ready&&elapsed.ElapsedMilliseconds-loadingAt>=45000)){
+   if(signals["exit"].WaitOne(0))EndSession(null,"退出指令");
+   else EndSession(signals["solo"].WaitOne(0)?"solo":"recover");
+   return;
+  }
   foreach(var pair in signals)if(pair.Value.WaitOne(0)){
    switch(pair.Key){
-    case "exit": Close();return;
+    case "exit":EndSession(null,"退出指令");return;
     case "reload": Reload();return;
     case "edit": Edit();return;
     case "start":break;
-    case "solo":nextSession="solo";Close();return;
+    case "solo":EndSession("solo");return;
     case "link":if(pet!=null)pet.SetMode(0);break;
     case "home":if(pet!=null)pet.SetMode(2);break;
     case "pet":if(editing)Back();if(pet!=null)pet.Summon();break;
@@ -405,9 +485,6 @@ sealed class TideWindow : Form {
   }
   if(!ready||testing||going)return;
   if(editing){SwitchBudget(locked||screenOff?Hidden:Normal);return;}
-  if(!IsWindow(worker)||!IsWindow(view)||!IsWindow(list)){
-   if(!Locate()){Close();return;}Mount();nextScan=nextLayout=0;
-  }
   if(Screen.PrimaryScreen.Bounds!=bounds){Mount();nextScan=nextLayout=0;}
   var fg=GetForegroundWindow();
   var focus=DesktopFocus(fg);
