@@ -494,7 +494,7 @@ sealed class TideWindow : Form {
   }
   SwitchBudget(Budget(fg,focus));
   PetTransfer();
-  if(covered||sentAway){FastButtons(false);if(tick.Enabled){tick.Stop();Release();}activeDesktop=false;mutedForWork=true;return;}
+  if(covered||!AcceptDeskInput(focus)){FastButtons(false);if(tick.Enabled){tick.Stop();Release();}activeDesktop=false;mutedForWork=true;return;}
   RefreshIcons(work!=Screen.PrimaryScreen.WorkingArea&&work!=Rectangle.Empty);
   if(!focus&&(activeDesktop||!mutedForWork)){Send("focuslost");mutedForWork=true;}
   activeDesktop=focus;
@@ -564,17 +564,27 @@ sealed class TideWindow : Form {
   return name=="WorkerW"||name=="Progman";
  }
  int presses,blocked,delivered,released;
+ [DllImport("oleacc.dll")]
+ static extern int AccessibleObjectFromWindow(IntPtr hwnd,uint objectId,ref Guid iid,
+   [MarshalAs(UnmanagedType.Interface)] out Accessibility.IAccessible target);
+ // 透明桌面上 FromPoint 可能穿过图标层，命中整屏的壁纸文档。直接问资源管理器的列表。
+ static object HitIconList(IntPtr host,Point pt){
+  const uint OBJID_CLIENT=0xfffffffc;
+  var iid=typeof(Accessibility.IAccessible).GUID;
+  Accessibility.IAccessible iconsAtPoint;
+  if(AccessibleObjectFromWindow(host,OBJID_CLIENT,ref iid,out iconsAtPoint)!=0||iconsAtPoint==null)return null;
+  return iconsAtPoint.accHitTest(pt.X,pt.Y);
+ }
  bool DesktopSpace(Point pt){
+  if(!IsWindowVisible(list))return WindowFromPoint(pt)==view;
   try{
-   // 先检查实际窗口和图标矩形，再排除刚移动的图标。透明桌面有时只返回自定义容器。
-   var item=AutomationElement.FromPoint(new System.Windows.Point(pt.X,pt.Y));
-   if(item!=null){
-    var type=item.Current.ControlType;
-    if(type==ControlType.List||type==ControlType.Pane||type==ControlType.Window)return true;
-    if(type!=ControlType.Custom&&type!=ControlType.Group)return false;
-   }
-  }catch(Exception){}
-  return sentLayout!=null&&DateTime.UtcNow.Ticks<nextScan&&WindowFromPoint(pt)==list&&!IconAt(pt);
+   // 仅 CHILDID_SELF 表示列表本身。图标、其子对象、空结果和查询异常均不转发。
+   object hit=HitIconList(list,pt);
+   return hit is int&&(int)hit==0;
+  }catch(Exception){return false;}
+ }
+ bool AcceptDeskInput(bool focus){
+  return !sentAway||(focus&&pet!=null&&pet.Returning);
  }
  IntPtr InputTarget(){
   if(mouse!=Z&&IsWindow(mouse))return mouse;
@@ -647,7 +657,10 @@ sealed class TideWindow : Form {
    }
    if(!focus)return;
    pendingUntil=0;
-   if(!FreePoint(pendingPoint)||!DesktopSpace(pendingPoint)){blocked++;return;}
+   if(!AcceptDeskInput(focus)||!FreePoint(pendingPoint)||!DesktopSpace(pendingPoint)||
+      !DesktopFocus(GetForegroundWindow())||!FreePoint(pendingPoint)){blocked++;return;}
+   // 跟随模式退场时先让角色归位，再依次投递按下和松开。点图标不打断退场。
+   if(sentAway)Home(.35);
    drag=true;MouseTo(0x201,pendingPoint);
   }
   if(!down&&drag){

@@ -1,9 +1,9 @@
-﻿# 纯内存自检。提取桌面播放器的五个输入方法，所有系统接口均由下方假对象代替。
+﻿# 纯内存自检。提取桌面播放器的输入方法，所有系统接口均由下方假对象代替。
 param([string]$Source = (Join-Path $PSScriptRoot 'StarTide.cs'))
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 $code=Get-Content -Raw -Encoding UTF8 -LiteralPath $Source
-$methods=foreach($name in 'IconAt','FreePoint','Release','Input','ButtonEdge'){
+$methods=foreach($name in 'IconAt','FreePoint','AcceptDeskInput','DesktopSpace','Release','Input','ButtonEdge'){
     $match=[regex]::Match($code,'(?ms)^ (?:bool|void) '+$name+'\([^\r\n]*\{.*?^ \}')
     if(!$match.Success){throw "提取失败 $name"}
     $match.Value.Replace('DateTime.UtcNow.Ticks','nowTicks').Replace('Environment.TickCount','uptime')
@@ -44,7 +44,16 @@ public class MouseEdgeSandbox {
  IntPtr GetForegroundWindow(){return foreground ? desktop : other;}
  IntPtr WindowFromPoint(Point p){return p.X<80?other:visible?list:view;}
  bool IsWindowVisible(IntPtr h){return visible;}
- bool DesktopSpace(Point p){return blank;}
+ class FakePet {public bool Returning;}
+ readonly FakePet pet=new FakePet();
+ bool sentAway=false;
+ object iconHit=0;
+ object HitIconList(IntPtr host,Point p){
+   if(host!=list)throw new Exception("未指定桌面图标列表");
+   if(!blank)throw new InvalidOperationException("模拟查询失败");
+   return iconHit;
+ }
+ void Home(double seconds){trace+="H";sentAway=false;pet.Returning=false;}
  int GetAsyncKeyState(int b){return physical?0x8000:0;}
  IntPtr InputTarget(){return (IntPtr)6;}
  bool PostMessage(IntPtr t,int m,IntPtr w,IntPtr l){if(m!=0x2a3)throw new Exception("未预期的消息");return true;}
@@ -85,6 +94,11 @@ public class MouseEdgeSandbox {
       case 'j': x=813;break;
       case 't': x=1980;break;
       case 'z': blank=false;break;
+      case 'b': iconHit=1;break;
+      case 'o': iconHit=new object();break;
+      case 'e': iconHit=null;break;
+      case 'v': sentAway=true;pet.Returning=true;break;
+      case 's': sentAway=true;pet.Returning=false;break;
       case 'h': visible=false;iconBounds=new Rectangle[0];break;
       case 'c': covered=true; Release();break;
       case 'u': covered=false;Input();break;
@@ -136,7 +150,16 @@ public class MouseEdgeSandbox {
     check("空白处开始拖进图标再返回","riqfqR","DC");
     check("空白处开始拖出屏幕","rtqR","DC");
     check("未获焦挂起时移入图标","nriqyR","");
-    check("无障碍命中非空白时拒绝点击","zrR","");
+    check("图标查询异常时拒绝点击","zrR","");
+    check("列表中的新图标优先于旧坐标缓存","brR","");
+    check("命中图标子对象时拒绝点击","orR","");
+    check("列表未给出命中结果时不转发","erR","");
+    check("退场期间空白区快按先归位后只发一次","vrR","HDU");
+    check("退场时点击新图标不触发归位","vbrR","");
+    check("退场时点击已有图标不触发归位","virR","");
+    check("固定在窗外时不接管桌面点按","srR","");
+    check("退场时失焦不触发归位","vnrR++q","");
+    check("退场时连续两次点击只归位一次","vrRrR","HDUDU");
     check("桌面隐藏图标后点击视图","hrR","DU");
     check("轮询已完整采到一次按下和抬起，延迟处理两条旧消息","d:q:Dq:ll","DU");
     check("轮询优先采完，旧消息处理后立即新的一次快按","dq:Dq:llrR","DUDU");
@@ -147,7 +170,7 @@ public class MouseEdgeSandbox {
     check("轮询去重跨有符号时间翻转","wd:q:Dq:llrR","DUDU");
     check("轮询去重跨计时器完整回绕","Wd:q:Dq:llrR","DUDU");
     check("轮询和旧消息均未弄丢真正的新连击","dq:Dq:lldD:dD:llll","DUDUDU");
-    lines.Add("合计 "+passes+" 通过，"+failures+" 失败。D 按下，U 桌面内松开，C 取消。");
+    lines.Add("合计 "+passes+" 通过，"+failures+" 失败。H 归位，D 按下，U 桌面内松开，C 取消。");
     return lines.ToArray();
  }
 }

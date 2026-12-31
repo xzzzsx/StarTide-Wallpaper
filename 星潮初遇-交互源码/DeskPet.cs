@@ -49,6 +49,7 @@ sealed class DeskPet:PetSurface {
  public string Rim{get{return motion.X<motion.Work.Left+motion.Work.Width*.5?"left":"right";}}
  double Today{get{return clock.Elapsed.TotalSeconds;}}
  public bool Away{get{return showing;}}
+ public bool Returning{get{return showing&&!solo&&mode==0&&exitStart>=0;}}
  public bool Paused{get{return paused;}}
  public int Mode{get{return mode;}}
  public DeskPet(string folder,string profile,bool standalone,Action<string> command):base(false){
