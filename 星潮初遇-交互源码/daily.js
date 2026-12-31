@@ -36,7 +36,7 @@ const daily={
   if(!this.tour)return;
   const home=this.tour.home;this.tour=null;$('daytrip').hidden=true;safeUI.bar=null;this.pending=null;
   visit.reset(9);road.leave();this.next=tide.t+5;
-  if(opt.mode===1||home&&opt.mode!==2){road.start();if(home)trail.go(home)}
+  if(trail.mode===1||home&&trail.mode!==2){road.start();if(home)trail.go(home)}
   climate(0);needsDraw=true;this.readClock(true);
  },
  // 明确的手势优先于定时动作。只刷新互动时间，不触发任何音频。
@@ -56,7 +56,7 @@ const daily={
  },
  status(){
   const id=visit.active?'close':road.on?road.state:'home';
-  const detail=opt.mode>=2?(opt.mode===2?'只看原画':'常驻近景'):opt.routine?'随心玩耍':this.slot;
+  const detail=trail.mode>=2?(trail.mode===2?'只看原画':'常驻近景'):opt.routine?'随心玩耍':this.slot;
   const txt=activities[id]||(road.on?'散步中':'海上原画');
   $('journalStatus').textContent='北京 '+this.clock+'　'+detail+' · '+txt;
   for(const el of document.querySelectorAll('.shelf button'))el.classList.toggle('active',el.dataset.act===id);
@@ -78,7 +78,10 @@ const daily={
    const {id,label}=this.pending;this.pending=null;
    if(!document.hidden&&road.on)diary.log(id,label);
   }
-  const enabled=!opt.routine&&opt.mode<2,nap=enabled&&(this.slot==='午睡'||this.slot==='夜眠');
+  // 固定时只执行与当前地点相符的作息，例如留在厨房吃饭、留在阁楼夜眠。
+  const sleep=this.slot==='午睡'||this.slot==='夜眠';
+  const activity=sleep?'sleep':this.slot.endsWith('饭')?'rice':'stretch';
+  const enabled=!opt.routine&&trail.mode<2&&(!trail.pin||trail.place(activity)===trail.pin),nap=enabled&&sleep;
   if(this.asleep){
    if(nap&&road.on&&road.state==='sleep')return;
    this.asleep=false;
@@ -99,7 +102,7 @@ const daily={
    road.play(id,nap?Infinity:meal?12.6:6);
    visit.next=t+75;this.next=t+41;return;
   }
-  if(opt.mode===0&&!road.on&&t>this.next&&t+14<visit.next){
+  if(trail.mode===0&&!road.on&&t>this.next&&t+14<visit.next){
    road.start();road.change('wave',1.3);
   }
  },

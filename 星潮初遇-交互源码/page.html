@@ -108,6 +108,11 @@ html.onDesk #msg{bottom:calc(var(--bottom-safe,0px) + 26px)}
 #speech #speakBubble.playing:after{content:"";width:1.05em;height:1.05em;border-radius:3px;box-shadow:inset 0 0 0 .16em #396099;background:white}
 #tapVoice,#readAuto{font-size:12px;width:100%;margin:5px 0 9px}#tapVoice[aria-pressed=true],#readAuto[aria-pressed=true]{background:#975333}
 #bubbleOptions{margin:8px 0 12px}
+#pins{display:flex;gap:7px;margin-top:10px}
+#pins button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;padding:8px 2px;border-radius:11px;border:1px solid #bbe4ff38}
+#pinScene[aria-pressed=true]{color:#102e52;background:#bdeaff}
+#pinScene[aria-pressed=true] svg{fill:currentColor}
+#pinNote{display:block;color:#bfe7ff;line-height:1.6;font-size:12px;margin:6px 0 9px}
 #paths{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:5px 0 10px}
 #paths button{position:relative;overflow:hidden;line-height:1;border:1px solid #e3eeff42;border-radius:10px;padding:0;isolation:isolate}
 #paths img{display:block;width:100%;aspect-ratio:1.48;object-fit:cover;transition:transform .35s}
@@ -149,13 +154,18 @@ html.onDesk #msg{bottom:calc(var(--bottom-safe,0px) + 26px)}
 </button>
 <section id="menu" hidden>
 <h1>星潮初遇<span id="shoreText"></span></h1>
+<div id="pins">
+<button id="pinScene" aria-pressed="false" aria-describedby="pinNote"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 4h10l-1 7 3 3v1H5v-1l3-3zM12 15v6"/></svg><span id="pinLabel">固定当前场景</span></button>
+<button id="pinSea" aria-describedby="pinNote"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M2 14q2.5-2 5 0t5 0 5 0 5 0M2 19q2.5-2 5 0t5 0 5 0 5 0M7 10a5 5 0 0 1 10 0"/></svg>固定海上原画</button>
+</div>
+<output id="pinNote" aria-live="polite">固定后不再自动换景，重启也会记住。</output>
 <div class="today">
 <span id="journalStatus">星潮海岸</span>
 <div class="cmd">
 <button id="showDay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>看她的一天</button>
 <button id="journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="M3 5q4-2 9 .5Q17 3 21 5v14q-4-2-9 .5-5-2.5-9-.5ZM12 5.5v14M16 4.4v6.3l1.5-1 1.5 1V4.4"/></svg>鲸鱼日记 <kbd>J</kbd></button>
 </div></div>
-<p>点脸颊看她害羞，摸摸头、点尾巴或连续轻点试试。点下沿叫她走近，点手掌击掌。点文字接话，每次启动默认静音。</p>
+<p>点脸颊看她害羞，摸摸头、点尾巴或连续轻点试试。<span id="nearTip">点下沿叫她走近，点手掌击掌。</span>点文字接话，每次启动默认静音。</p>
 <button id="tapVoice" aria-pressed="false">点她说话 · 已关</button>
 <details id="qualityOptions"><summary>画质与性能<span id="qualitySummary"></span></summary>
 <label class="row"><span>画质</span><select id="quality" aria-describedby="qualityHint qualitySize"><option value="1">节能 · 轻量背景</option><option value="0">均衡 · 日常推荐</option><option value="2">精致 · 高清光影</option><option value="3">超清 · 最高 4K</option></select></label>
@@ -166,8 +176,8 @@ html.onDesk #msg{bottom:calc(var(--bottom-safe,0px) + 26px)}
 </details>
 <details id="journey"><summary>和她去旅行<span>九处风景</span></summary>
 <div id="paths"></div>
-<label class="row"><span>换景节奏</span><select id="trips"><option value="0">随活动换景</option><option value="1">慢慢逛</option><option value="2">只在海边</option></select></label>
-<p>点风景就出发。点鲸鱼灯调暗阁楼，点红邮筒寄信。慢慢逛会在一处多待一会儿。</p>
+<label class="row"><span>换景节奏</span><select id="trips"><option value="-1" disabled hidden>已固定地点</option><option value="0">随活动换景</option><option value="1">慢慢逛</option><option value="2">只在海边</option></select></label>
+<p>点风景就出发。固定时点另一张图，会改为固定新地点。点鲸鱼灯调暗阁楼，点红邮筒寄信。慢慢逛会在一处多待一会儿。</p>
 </details>
 <button class="come" data-act="close">来我面前 <kbd>C</kbd></button>
 <label class="row"><span>陪伴方式</span><select id="mode"><option value="0">自动远近</option><option value="3">常驻近景</option><option value="1">自由漫游</option><option value="2">只看原画</option></select></label>

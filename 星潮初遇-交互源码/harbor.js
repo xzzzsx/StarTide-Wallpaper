@@ -123,10 +123,11 @@ const port=(()=>{
  return {
   hit(x,y){return state>0&&state!==5&&x>263&&x<794&&y<621&&y>(state===4?415:497)},
   react(){boost=tide.landscape;special=state;visit++;if(state!==4)twinkle(state===1?330:615,502)},
+  get current(){return !trail.dry&&state?state:pick()},
   get name(){return names[state]},
   draw(g,t,flow){
    const dt=Math.min(.12,Math.max(0,t-lastT));lastT=t;
-   const id=pick();if(id!==state)switchTo(id,t);
+   const id=(!daily.tour&&trail.pinCoast)||pick();if(id!==state)switchTo(id,t);
    const p=gate((t-since)/1.18),extra=1-gate((t-boost-1.54)/3.36);
    angle+=dt*(.23+.37*atmo.calm+1.96*extra)*flow;
    const tone=Math.round(atmo.night*7)+Math.round(atmo.day*6)*10+Math.round(atmo.sunset*4)*100+Math.round(atmo.cloud*3)*1000;

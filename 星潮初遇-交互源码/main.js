@@ -33,6 +33,7 @@ function settings(write=true,displayOnly=false){
  const layer=[side('right'),side('left'),side('right')+','+side('left'),'linear-gradient('+color+a+'),'+color+a+'))'];
  $('tint').style.background=layer[opt.side]+', rgba(6,15,38,'+opt.dim/100+')';
  for(const key in prefs)$(key).value=opt[key];
+ if(trail.pin)trail.syncPinOptions();
  $('tone').value=opt.dim+'%';$('dark').value=opt.shade+'%';$('amount').value=opt.motion+'%';
  if(write)try{localStorage.setItem(saved,JSON.stringify(opt))}catch{}
  if(loaded&&opt.quality!==appliedQuality){
@@ -211,9 +212,10 @@ for(const button of document.querySelectorAll('[data-act]'))button.onclick=()=>{
  if(trail.nextPlace?.id!==act){trail.nextPlace=null;trail.held=0}
  daily.user(act==='home'?75:36);
  if(paused)pause();
+ if(act==='home'&&trail.pin){trail.pinTo('poster');hideMenu();return}
  if(act==='home'){visit.reset();opt.mode=0;road.leave();settings();hideMenu();return}
  if(act==='close'){callNear();return}
- if(opt.mode===2||opt.mode===3){opt.mode=0;settings()}
+ if(!trail.pin&&(opt.mode===2||opt.mode===3)){opt.mode=0;settings()}
  visit.next=tide.t+95;
  const play=()=>{
   if(act==='run'){road.lastAction=tide.t;road.go(road.x>840?390:1280,818,'wave')}
@@ -233,7 +235,7 @@ scene.addEventListener('mousemove',e=>{
 });
 scene.addEventListener('touchmove',e=>{if(loaded&&!paused&&!road.away)tide.move(...coords(e.touches[0]))},{passive:true});
 knob.onclick=toggle;$('expand').onclick=fullscreen;$('pause').onclick=pause;
-$('reset').onclick=()=>{setTapVoice(false);readBubble.toggle(false);chat.hide();daily.endTour();daily.busyUntil=0;daily.done='';opt={...prefs};visit.reset(1.65);liveMode=-1;road.leave();updateVoice(false);settings();schedule()};
+$('reset').onclick=()=>{setTapVoice(false);readBubble.toggle(false);chat.hide();daily.endTour();daily.busyUntil=0;daily.done='';trail.savePin('');opt={...prefs};visit.reset(1.65);liveMode=-1;road.leave();updateVoice(false);settings();schedule()};
 window.addEventListener('keydown',e=>{
  if(road.away||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
  if(e.key!=='Escape'&&e.target.id==='myLine')return;

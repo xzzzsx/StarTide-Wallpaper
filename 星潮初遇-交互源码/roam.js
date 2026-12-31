@@ -66,7 +66,7 @@ const road={
   if(reaction.posed()&&!this.target&&this.state!=='bounce')return;
   const t=tide.t;
   if(outing.active()){outing.tick(dt);return}
-  if(opt.mode===0&&t-this.lastAction>42&&this.state==='stand'&&!trail.dry){this.leave();return}
+  if(trail.mode===0&&t-this.lastAction>42&&this.state==='stand'&&!trail.dry){this.leave();return}
   this.age+=dt;const a=this.age,u=cap(a/this.wait),s=this.state,q=this.target;
   this.frame=4;this.bob=0;this.carry=0;
   if(q&&(s==='run'||s==='fly')){
@@ -160,14 +160,14 @@ function twinkle(x,y){
 let liveMode=-1;
 function modeSync(){
  if(!loaded)return;
- if(liveMode!==opt.mode){
+ if(liveMode!==trail.mode){
   const first=liveMode<0;
-  liveMode=opt.mode;
-  if(opt.mode===2){visit.reset();road.leave()}
-  if(opt.mode===1){road.start();if(first)trail.welcome();if(visit.active)visit.exit()}
-  if(opt.mode===3){visit.enter();if(first)trail.welcome()}
-  if(opt.mode===0&&first){road.start();trail.welcome();road.change('wave',3)}
-  else if(opt.mode===0)visit.next=tide.t+95;
+  liveMode=trail.mode;
+  if(trail.mode===2){visit.reset();road.leave()}
+  if(trail.mode===1){road.start();if(first)trail.welcome();if(visit.active)visit.exit()}
+  if(trail.mode===3){visit.enter();if(first)trail.welcome()}
+  if(trail.mode===0&&first){road.start();trail.welcome();road.change('wave',3)}
+  else if(trail.mode===0)visit.next=tide.t+95;
  }
  needsDraw=true;schedule();
 }

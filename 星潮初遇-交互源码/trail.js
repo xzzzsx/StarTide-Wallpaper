@@ -3,6 +3,56 @@ const trail={
  names:{"meadow":"风筝草坡","grove":"树屋森林","kitchen":"鲸鱼小厨","sunroom":"紫藤花房","bedroom":"月光阁楼","lane":"雨灯小巷","snow":"雪松山村","post":"银杏邮局","summit":"星河山顶"},
  examples:{meadow:'kite',grove:'paint',kitchen:'rice',sunroom:'tea',bedroom:'sleep',lane:'umbrella',snow:'snowman',post:'letter',summit:'stars'},
  key:'sea',goal:'sea',ticket:0,width:0,item:null,pending:null,ready:Promise.resolve(),held:0,lights:true,
+ // 地点独立保存。只在固定期间覆盖陪伴方式，不改写原有作息和漫游偏好。
+ pin:'',pinCoast:0,store:'tide-pin-1',
+ get mode(){return this.pin?(this.pin==='poster'?2:1):opt.mode},
+ get pinnedKey(){return this.pin==='poster'?'sea':this.pin},
+ restorePin(){
+  try{
+   const {key,coast}=JSON.parse(localStorage.getItem(this.store)||'{}');
+   if(typeof key==='string'&&Object.hasOwn(this.names,key))this.pin=key;
+   else if((key==='poster'||key==='sea')&&Number.isInteger(coast)&&coast>=1&&coast<=5){
+    this.pin=key;this.pinCoast=coast;
+   }
+  }catch{}
+ },
+ savePin(key,coast=0){
+  this.pin=key;this.pinCoast=coast;this.showPin();
+  try{
+   if(key)localStorage.setItem(this.store,JSON.stringify({key,coast}));
+   else localStorage.removeItem(this.store);
+  }catch{notice('浏览器未允许保存，本次选择仅在当前页面生效')}
+ },
+ pinTo(key){
+  if(!loaded)return;
+  const coast=key==='sea'||key==='poster'?port.current:0;
+  daily.user(0);this.nextPlace=null;this.held=0;
+  this.savePin(key,coast);
+  // 用屏幕上已经显示的场景拦下正在解码的下一张图。
+  this.go(key?this.pinnedKey:opt.trips===2||opt.mode===2?'sea':this.key);
+  if(key&&visit.active)visit.reset();
+  if(!key)liveMode=-1;
+  settings(false);
+ },
+ showPin(){
+  const fixed=!!this.pin,original=this.pin==='poster';
+  $('pinScene').setAttribute('aria-pressed',String(fixed));
+  $('pinLabel').textContent=fixed?'取消固定':'固定当前场景';
+  $('pinSea').disabled=original;
+  $('pinNote').textContent=!fixed?'固定后不再自动换景，重启也会记住。':
+   '已固定 · '+(original?'海上原画':this.names[this.pin]||'海边漫游')+'。'+(original?'点她仍有回应，取消固定可换动作。':'点旅行缩略图可改为固定其他地点。');
+  $('nearTip').hidden=original;
+  for(const b of document.querySelectorAll('[data-act]'))b.disabled=original;
+  this.syncPinOptions();
+ },
+ syncPinOptions(){
+  const fixed=!!this.pin;
+  for(const id of ['mode','trips','coast']){
+   const el=$(id);
+   el.disabled=id==='coast'?!!this.pinCoast:fixed;
+   el.value=el.disabled?(id==='mode'?this.mode:id==='trips'?-1:this.pinCoast):opt[id];
+  }
+ },
  get dry(){return this.key!=='sea'},
  get inside(){return ['sunroom','kitchen','bedroom'].includes(this.key)},
  get show(){return this.names[this.goal]||'海岸'},
@@ -33,6 +83,7 @@ const trail={
  },
  // 真正使用的图片只在此处解码。转场期间复用一张不超过 1280 像素的截帧。
  go(key){
+  if(this.pin&&!daily.tour)key=this.pinnedKey;
   if(!this.names[key])key='sea';
   const width=desired(),tag=key+width;
   if(this.tag===tag)return;
@@ -57,7 +108,9 @@ const trail={
    }
   })().catch(()=>{
    if(ticket!==this.ticket)return;
-   this.tag='';this.goal=this.key;notice('地点载入失败，保留原来的风景');
+   this.tag='';this.goal=this.key;
+   if(this.pin&&!daily.tour&&this.pinnedKey!==this.key){this.savePin('');modeSync()}
+   notice('地点载入失败，保留原来的风景');
   });
  },
  // 只截取风景和环境光。小鲸、人物、影子和道具始终只画当前一份。
@@ -124,7 +177,7 @@ const trail={
   })[id];
  },
  action(id){
-  if(!daily.tour&&opt.trips===2){this.go('sea');return}
+  if(!this.pin&&!daily.tour&&opt.trips===2){this.go('sea');return}
   const fixed=this.nextPlace;
   if(fixed&&id===fixed.id){
    this.nextPlace=null;this.go(fixed.key);if(!fixed.local)this.held=tide.t+48;return;
@@ -133,13 +186,14 @@ const trail={
   if(key)this.go(key);
  },
  welcome(){
+  if(this.pin){this.go(this.pinnedKey);return}
   if(!road.on||opt.mode===2||opt.trips===2)return;
   this.go(this.entry());
  },
  local(){
-  if(opt.trips===2||this.goal==='sea')return '';
-  const pool={meadow:['bubble','kite','run','stretch'],grove:['read','paint','bubble'],sunroom:['stretch','tea','read'],kitchen:['tea','wave','hug'],bedroom:['read','rest','hug'],post:['letter','photo','wave'],summit:['stars','photo','hug'],lane:['umbrella','photo','run'],snow:['snowman','photo','run']}[this.goal];
-  const keep=tide.t<this.held||tide.t-(this.sinceVisit??0)<(opt.trips===1?75:21);
+  if(!this.pin&&(opt.trips===2||this.goal==='sea'))return '';
+  const pool={sea:['fish','kneel','bubble','wave','run','bounce'],meadow:['bubble','kite','run','stretch'],grove:['read','paint','bubble'],sunroom:['stretch','tea','read'],kitchen:['tea','wave','hug'],bedroom:['read','rest','hug'],post:['letter','photo','wave'],summit:['stars','photo','hug'],lane:['umbrella','photo','run'],snow:['snowman','photo','run']}[this.goal];
+  const keep=this.pin||tide.t<this.held||tide.t-(this.sinceVisit??0)<(opt.trips===1?75:21);
   if(!keep||!pool)return '';
   const options=pool.filter(k=>k!==daily.last.at(-1)&&k!==this.last);
   const id=options[Math.floor(random()*options.length)]||'wave';
@@ -156,12 +210,21 @@ const trail={
   for(const b of document.querySelectorAll('[data-place]'))b.setAttribute('aria-pressed',String(b.dataset.place===this.key));
  },
  init(){
+  this.restorePin();
+  $('pinScene').onclick=()=>this.pinTo(this.pin?'':this.dry?this.key:road.on?'sea':'poster');
+  $('pinSea').onclick=()=>this.pinTo('poster');
+  this.showPin();
   const grid=$('paths');
   for(const [key,label] of Object.entries(this.names)){
    const b=document.createElement('button'),img=new Image(),title=document.createElement('span');
    img.src=atlas[key+256];img.alt='';b.dataset.place=key;title.textContent=label;
    b.title=label+' · '+activities[this.examples[key]];b.append(img,title);grid.appendChild(b);
-   b.onclick=()=>{if(!loaded)return;if(opt.trips===2){opt.trips=0;settings()}this.plan(key,this.examples[key])};
+   b.onclick=()=>{
+    if(!loaded)return;
+    if(this.pin)this.pinTo(key);
+    else if(opt.trips===2){opt.trips=0;settings()}
+    this.plan(key,this.examples[key]);
+   };
   }
   this.mark();
  },

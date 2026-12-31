@@ -88,11 +88,11 @@ function tapGround(x,y){
  if(!visit.active&&outing.pop(x,y))return;
  if(!trail.dry&&port.hit(x,y)){port.react()}
  else if(!visit.active&&trail.dry&&placeFX.press(x,y))return;
- else if(opt.mode!==2&&y>835&&!visit.active){callNear(x)}
+ else if(trail.mode!==2&&y>835&&!visit.active){callNear(x)}
  else if(visit.active){
-  if(opt.mode===3||visit.stage!=='front'){twinkle(x,y);return}
+  if(trail.mode===3||visit.stage!=='front'){twinkle(x,y);return}
   visit.exit(()=>{road.tap(x,y);if(y>=616)tide.ring(x,y,206)});
- }else if(opt.mode===2)tide.click(x,y);
+ }else if(trail.mode===2)tide.click(x,y);
  else{
   daily.user();if(y>616)tide.click(x,y);else{tide.move(x,y);twinkle(x,y)}
   road.tap(x,y);

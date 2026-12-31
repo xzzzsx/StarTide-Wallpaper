@@ -152,7 +152,7 @@ const chat={
    }
   }else{
    if(this.lastTour!==-1){this.lastTour=-1;this.hide();this.delay()}
-   if(opt.banter<3&&opt.mode!==2&&!this.shown&&!press&&t>=this.next&&(!visit.active||visit.stage==='front')&&(!road.on||!['sleep','rest','fly','run'].includes(road.state))&&(!outing.active()||road.age>.85)){
+   if(opt.banter<3&&trail.mode!==2&&!this.shown&&!press&&t>=this.next&&(!visit.active||visit.stage==='front')&&(!road.on||!['sleep','rest','fly','run'].includes(road.state))&&(!outing.active()||road.age>.85)){
     this.show(this.first?(trail.dry?chatter.meme[1]:chatter.meme[0]):this.phrase());
    }
   }

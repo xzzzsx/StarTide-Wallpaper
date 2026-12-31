@@ -88,7 +88,7 @@ const visit={
  tick(dt){
   const t=tide.t,flow=opt.motion/100;
   if(!this.active){
-   if(!daily.tour&&!diary.visible&&!outing.active()&&!paused&&menu.hidden&&(opt.mode===3||(opt.mode===0&&t>=this.next&&(this.next<4||t-tide.cursor.time>8)&&!press))){
+   if(!daily.tour&&!diary.visible&&!outing.active()&&!paused&&menu.hidden&&(trail.mode===3||(trail.mode===0&&t>=this.next&&(this.next<4||t-tide.cursor.time>8)&&!press))){
     this.enter(undefined,true);
    }else return false;
   }
@@ -110,7 +110,7 @@ const visit={
   const p=this.p;
   if(this.stage==='front'){
    const age=t-this.since,touch=t-this.touch;
-   if(opt.mode!==3&&t>this.until&&menu.hidden&&!press){this.exit();return true}
+   if(trail.mode!==3&&t>this.until&&menu.hidden&&!press){this.exit();return true}
    const point=tide.cursor,active=1-gate((t-point.time-1.3)/1.46);
    const ax=active*cap((point.x-this.goal)/545,-1,1),ay=active*cap((point.y-428)/395,-1,1);
    const near=active*(1-gate((Math.hypot(point.x-this.goal,point.y-431)-56)/363));
@@ -197,8 +197,9 @@ const visit={
  }
 };
 function callNear(x){
+ if(trail.pin==='poster'){notice('已固定海上原画，取消固定后可以叫她走近');return}
  daily.user();
  if(paused)pause();
- if(opt.mode===2||opt.mode===1){opt.mode=0;settings()}
+ if(!trail.pin&&(trail.mode===2||trail.mode===1)){opt.mode=0;settings()}
  visit.enter(x,false);hideMenu();
 }
