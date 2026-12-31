@@ -29,7 +29,7 @@ for(const [key,line] of Object.entries(JSON.parse(read('voice/lines.json')))){
  atlas[asset]='data:audio/mp4;base64,'+audio.toString('base64');
  voices[key]={line,asset};
 }
-const credit='/*\n星潮初遇 · 角色原作 上善无形，女仆造型 ZipZipPipe，CC BY-NC-SA 4.0\n语音来自 https://github.com/bauerelizabeth07139/dsh-pet-dafeiyu\n'+read('voice/LICENSE.txt')+'\n*/\n';
+const credit='/*\n星潮初遇 · 角色原作 上善无形，女仆造型 ZipZipPipe，CC BY-NC-SA 4.0\n现用配音采用 MiniMax 俏皮萌妹，F 版离线修音。原版台词及配音来源 https://github.com/bauerelizabeth07139/dsh-pet-dafeiyu\n'+read('voice/LICENSE.txt')+'\n*/\n';
 // 分开保存图片与代码，避免浏览器将整份贴图当作含中文的脚本解析和编译。
 const embedded=Object.entries(atlas).map(([name,uri])=>'<script type="application/octet-stream" id="art-'+name+'">'+uri+'</script>').join('\n');
 const code=credit+'const bubbleIndex='+JSON.stringify(bubbleIndex)+',cells='+JSON.stringify(cells)+',atlas=Object.create(null),voices='+JSON.stringify(voices)+';\n'+

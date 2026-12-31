@@ -10,8 +10,9 @@
 
 ## 语音和天气
 
-- 11 段原合成对白来自 [bauerelizabeth07139/dsh-pet-dafeiyu](https://github.com/bauerelizabeth07139/dsh-pet-dafeiyu)，经剪辑和调音，保留原作者的 MIT 许可与声明。源码中见 `星潮初遇-交互源码/voice/LICENSE.txt`，发布包中见 `Speech-LICENSE.txt`。
-- 279 条气泡配音使用同人对白和上述合成语音作为参考，使用 [ZipVoice](https://github.com/k2-fsa/ZipVoice)、Vocos 和 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 预先合成并调音，部分保留短促语气音。台词为同人创作，参考[社区用语](https://www.bilibili.com/video/BV11J4R6wEtW/)，并非官方台词。视频无音轨。
+- 当前 F 轻甜版的 279 句气泡和 11 句互动对白使用 MiniMax 预设音色「俏皮萌妹」合成，逐句调整速度、均衡和音量。[配音存档](配音存档/)保留了合成原声和几组备选音色。试音时对照了[社区整理的角色说话样本](https://github.com/HeXiaoShu520/dafeiyu-voice-model)，仓库未收录该项目的录音或模型。
+- 11 句互动台词及旧版对应录音来自 [bauerelizabeth07139/dsh-pet-dafeiyu](https://github.com/bauerelizabeth07139/dsh-pet-dafeiyu)。原作者的 MIT 许可与声明保留在 `星潮初遇-交互源码/voice/LICENSE.txt`。
+- 气泡台词为同人创作，参考[社区用语](https://www.bilibili.com/video/BV11J4R6wEtW/)。旧版气泡配音使用 [ZipVoice](https://github.com/k2-fsa/ZipVoice)、Vocos 和 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 制作。演示视频无音轨。
 - 选用实时天气时，数据由 [Open-Meteo](https://open-meteo.com/) 提供，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名。天气代码和日照信息转换为场景效果。
 
 ## 程序组件

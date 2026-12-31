@@ -11,7 +11,9 @@ let html=fs.readFileSync(path.join(project,'星潮初遇-互动壁纸.html'),'ut
  const dest=k+'.'+suffix,bytes=Buffer.from(b,'base64');
  const f=path.join(output,dest);
  if(!fs.existsSync(f)||!fs.readFileSync(f).equals(bytes))fs.writeFileSync(f,bytes);
- assets[k]=dest;return '';
+ // 音频更新后让播放器读取新版，旧录音不会残留在播放缓存中。
+ const audio=m.startsWith('audio/');
+ assets[k]=audio?dest+'?v='+require('node:crypto').createHash('sha256').update(bytes).digest('hex').slice(0,12):dest;return '';
 });
 if(!assets.meadow1920||!assets.say278||!assets.sea3840||html.includes('octet-stream'))throw Error('桌面资源缺失');
 html=html.replace('atlas=Object.create(null),voices=',()=> 'atlas='+JSON.stringify(assets)+',voices=')
